@@ -106,7 +106,7 @@ docs/     status, decisions, changelog, traceability
 4. **Close**: show the safety rules above (nothing asks for OTP, PIN, or money).
 
 ## Status
-Deployed at https://enfoldai-ywpe.onrender.com. Parts A, B and C work end to end; tested by hand on an iPhone (Chrome) and a laptop, and the issues found there were fixed. The latest iPhone microphone fix (second tap) still needs a real-phone re-check. See [docs/STATUS.md](docs/STATUS.md).
+Deployed at https://enfoldai-ywpe.onrender.com. Parts A, B and C work end to end; tested by hand on an iPhone (Chrome) and a laptop, and the issues found there were fixed. See [docs/STATUS.md](docs/STATUS.md).
 
 ## Docs
 See [docs/INDEX.md](docs/INDEX.md).

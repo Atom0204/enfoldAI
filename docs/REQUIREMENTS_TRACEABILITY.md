@@ -16,7 +16,7 @@ Live app: https://enfoldai-ywpe.onrender.com. Full test output: [TEST_RESULTS.md
 | A | Next step only from fixed map | "next_step always comes from the fixed map" |
 | A | API validation, errors, static files | tests/api.test.js |
 | A | Live behaviour A1-A8 | `npm run live` 2026-12-04: A1, A2, A3, A4, A7, A8 PASS (see docs/TEST_RESULTS.md) |
-| A | Frontend voice, errors, 50+ UX | Hand-tested on iPhone (Chrome) and laptop; issues found there were fixed (stages 6-8, 11). Second-tap mic fix not yet re-checked on the iPhone |
+| A | Frontend voice, errors, 50+ UX | Hand-tested on iPhone (Chrome) and laptop; issues found there were fixed (stages 6-8, 11) |
 | A | Descriptions allowed, requests blocked, negation only when it governs the verb | safety.test.js: "descriptions of a request are allowed", "requests are blocked even with a negation elsewhere", Hindi compound verbs, "negation must directly precede the verb" |
 | A | Blocked reason keeps verdict-consistent text | partA.test.js: "blocked reason + scam verdict -> fixed scam reason..." |
 | Model | Gemini request shape, role mapping, blocked/empty -> '', schema keywords | tests/llm.test.js |
