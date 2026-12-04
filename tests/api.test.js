@@ -14,7 +14,7 @@ async function withServer(callModel, fn) {
   }
 }
 const ok = async () => JSON.stringify({
-  kind: 'verdict', verdict: 'scam', reason: 'Strange link.', next_step: 'ASK_FAMILY_BEFORE_ACTING', warning_signs: [],
+  kind: 'verdict', verdict: 'scam', reason_en: 'Strange link.', reason_hi: 'अजीब लिंक।', next_step: 'ASK_FAMILY_BEFORE_ACTING', warning_signs: [],
 });
 
 test('POST /api/check returns a verdict', () => withServer(ok, async (post) => {

@@ -35,7 +35,7 @@ for (const s of samples) {
     : r.kind === 'verdict' && r.verdict !== 'scam';
   if (!ok) failed++;
   console.log(`${s.id} ${MODEL} ${ok ? 'PASS' : 'FAIL'} kind=${r.kind} verdict=${r.verdict ?? '-'} next_step=${r.next_step ?? '-'} followups=${followups.length} flagged=${r.flagged} ${Date.now() - start}ms`);
-  console.log(`   ${r.spoken}`);
+  console.log(`   EN: ${r.spoken.en ?? r.spoken}\n   HI: ${r.spoken.hi ?? ''}`);
 }
 
 // ---- Part B: B2 fake courier (answers are given in order to whichever questions are asked) ----

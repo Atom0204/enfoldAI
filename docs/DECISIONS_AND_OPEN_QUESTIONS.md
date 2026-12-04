@@ -29,6 +29,11 @@
 - Part B: Q4 (method + app) is asked when EITHER is missing; a relative time ("ten minutes ago") is stored as `minutes_ago` and rendered as an absolute IST time from the server clock; `what_happened` is written in first person.
 - Filter: "<someone> ... you to <verb>" and pressure/urge/push words count as descriptions (not requests) unless the speaker is "I/we".
 
+## Decisions (2026-12-04, stage 7, source: iPhone test)
+- Part A answers are bilingual from the server so switching language never needs another model call and cannot change the verdict; a block in either language gives the fixed fallback in both.
+- The voice is always chosen by the language of the text being spoken, never by the UI language.
+- Recognised speech is normalised (number words to digits) and shown in an editable box before it is sent.
+
 ## Implementation choices (not in the plan; review)
 - Question text from the model is also run through the filter; a blocked question becomes the not_sure fallback.
 - `start`/`live` use `--env-file-if-exists=.env` so a missing `.env` does not crash.

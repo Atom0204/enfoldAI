@@ -37,3 +37,6 @@
 | B | Q4 asked if method OR app missing; minutes_ago absolute time; first-person prompt | partB.test.js: "Q4 is asked when EITHER...", "minutes_ago is rendered...", "extraction prompt asks for first person..." |
 | A | Descriptions of payment requests pass | safety.test.js: "descriptions of a payment request pass..." |
 | Live | A1-A8, B2, C classifier on gemini-3.5-flash-lite | `npm run live` run 2026-12-04: all PASS |
+| A | Bilingual answers, independent filtering, both <= 40 words, reason does not restate verdict | partA.test.js: "verdict is bilingual...", "each language is filtered independently...", "spoken.en and spoken.hi are each <= 40 words", "prompt: both languages..." |
+| Speech | Number normalisation, false positives, drill digit check | speech-utils.test.js: "normalizeNumbers..." tests |
+| Speech | Language switch swaps text; Repeat uses the new language voice | Browser check with stub (fake voices); real iPhone NOT yet re-tested |

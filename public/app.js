@@ -1,5 +1,5 @@
 'use strict';
-import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } from './speech-utils.js';
+import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers, once, LISTEN } from './speech-utils.js';
 
 (() => {
   const T = {
@@ -9,7 +9,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } f
       listening: 'सुन रहा हूँ… अभी बोलिए', done: '✋ बोल लिया', tapMic: 'भाषा बदल गई। माइक दोबारा दबाइए और बोलिए।', secs: 'सेकंड',
       prompt: 'संदेश पढ़कर सुनाइए, या बताइए कि फ़ोन पर क्या कहा गया।',
       typePh: 'यहाँ लिखिए', send: '✔ जाँचिए', again: '↻ दोबारा बोलिए', repeat: '🔊 फिर सुनिए',
-      working: 'जाँच रहा हूँ… कृपया रुकिए।', heardLabel: 'मैंने सुना: ',
+      working: 'जाँच रहा हूँ… कृपया रुकिए।', heardHint: 'मैंने सुना। ग़लत है? छूकर ठीक कीजिए',
       kyc: '🏦 नकली बैंक KYC कॉल', arrest: '👮 नकली पुलिस वीडियो कॉल', otherDrill: '🎭 दूसरा अभ्यास कीजिए',
       practice: 'PRACTICE / अभ्यास', callerSays: 'कॉलर:',
       soon: 'यह जल्दी आ रहा है। अगर आपके साथ धोखा हुआ है, तो अभी 1930 पर फ़ोन कीजिए।',
@@ -30,7 +30,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } f
       listening: 'Listening… speak now', done: '✋ Done', tapMic: 'Language changed. Tap the mic again and speak.', secs: 's',
       prompt: 'Read out the message, or tell me what was said on the call.',
       typePh: 'Type here', send: '✔ Check it', again: '↻ Try again', repeat: '🔊 Repeat',
-      working: 'Checking… please wait.', heardLabel: 'I heard: ',
+      working: 'Checking… please wait.', heardHint: 'I heard this. Wrong? Tap to correct',
       kyc: '🏦 Fake bank KYC call', arrest: '👮 Fake police video call', otherDrill: '🎭 Try the other drill',
       practice: 'PRACTICE / अभ्यास', callerSays: 'Caller:',
       soon: 'Coming soon. If you have been cheated, call 1930 right now.',
@@ -55,8 +55,9 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } f
 
   let original = null;      // first message text
   let followups = [];       // [{q, a}]
-  let pendingQ = null;      // question waiting for an answer
-  let lastSpoken = '';
+  let pendingQ = null;      // Part A question waiting for an answer: { en, hi }
+  let resultData = null;    // Part A answer: { spoken: { en, hi }, ... }
+  let lastSpoken = null;    // { input, lang }: the language of the TEXT, never the UI language
   let netRetried = false;
   let voiceCache = null;
   const voiceByLang = {};
@@ -91,7 +92,8 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } f
     $('done-btn').textContent = t('done');
     if (resultKey) $('verdict').textContent = t(resultKey);
     if (errKey) $('error-text').textContent = t(errKey);
-    if ($('heard').dataset.text) $('heard').textContent = t('heardLabel') + $('heard').dataset.text;
+    $('heard-hint').textContent = t('heardHint');
+    if (resultData) $('spoken').textContent = resultData.spoken[lang];
     $('soon').textContent = t('soon');
     $('call1930').textContent = t('call1930');
     $('lang-hi').setAttribute('aria-pressed', String(lang === 'hi'));
@@ -103,7 +105,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } f
     $('drill-repeat').textContent = t('repeat');
     $('read-debrief').textContent = t('readOut');
     $('debrief-home').textContent = t('home');
-    $('prompt').textContent = mode === 'drill' && drill ? drillPrompt() : mode === 'report' && report && report.qid ? bQuestion(report.qid) : (pendingQ || t('prompt'));
+    $('prompt').textContent = mode === 'drill' && drill ? drillPrompt() : mode === 'report' && report && report.qid ? bQuestion(report.qid) : (pendingQ ? pendingQ[lang] : t('prompt'));
     $('urgent-text').textContent = BC.urgent[lang];
     $('urgent-call').textContent = t('call1930');
     $('urgent-next').textContent = t('doneNext');
@@ -146,8 +148,8 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } f
     });
   }
   // `input` is a string (helper voice) or [{ text, pitch }] segments (caller voice uses a lower pitch).
-  async function speak(input) {
-    lastSpoken = input;
+  async function speak(input, textLang = lang) {
+    lastSpoken = { input, lang: textLang };
     const segments = typeof input === 'string' ? [{ text: input, pitch: 1.0 }] : input;
     if (!('speechSynthesis' in window)) { show('novoice', false); return; }
     stopSpeech();
@@ -155,8 +157,8 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } f
     // wait ~150 ms after cancel(): speaking straight after cancel() glitches on iOS WebKit
     const [voices] = await Promise.all([loadVoices(), sleep(150)]);
     if (token !== speakToken) return; // a newer speak() or stop took over
-    const key = lang;
-    if (!voiceByLang[key]) voiceByLang[key] = pickBestVoice(voices, lang, TAG[lang]);
+    const key = textLang; // the voice follows the language of the text, not the UI
+    if (!voiceByLang[key]) voiceByLang[key] = pickBestVoice(voices, textLang, TAG[textLang]);
     const voice = voiceByLang[key];
     if (!voice) { $('novoice').textContent = t('noVoice'); show('novoice', true); return; }
     show('novoice', false);
@@ -172,7 +174,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } f
   // ---------- screens ----------
   function resetCheck() {
     if (active) active.abort();
-    resultKey = null; errKey = null; $('heard').dataset.text = '';
+    resultKey = null; errKey = null; resultData = null; $('heard').value = '';
     original = null; followups = []; pendingQ = null; netRetried = false;
     ['heard-box', 'type-box', 'working', 'error', 'result', 'novoice', 'listening', 'drill-repeat'].forEach((i) => show(i, false));
     $('typed').value = '';
@@ -276,8 +278,8 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } f
   }
   function showHeard(text) {
     clearTransient();
-    $('heard').textContent = t('heardLabel') + text;
-    $('heard').dataset.text = text;
+    $('heard-hint').textContent = t('heardHint');
+    $('heard').value = normalizeNumbers(text); // spoken numbers -> digits; the user can still correct it
     show('heard-box', true);
   }
 
@@ -287,7 +289,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } f
     if (!text) return;
     if (mode === 'report') return submitReport(text);
     if (mode === 'drill') return submitDrill(text);
-    if (original === null) original = text; else followups.push({ q: pendingQ, a: text });
+    if (original === null) original = text; else followups.push({ q: pendingQ ? pendingQ[lang] : '', a: text });
     pendingQ = null;
     callServer();
   }
@@ -309,19 +311,20 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } f
     show('working', false);
     if (r.kind === 'question') {
       pendingQ = r.question;
-      $('prompt').textContent = r.question;
+      $('prompt').textContent = pendingQ[lang];
       showInputControls(true);
       $('typed').value = '';
-      speak(r.spoken);
+      speak(r.spoken[lang]);
       return;
     }
     const key = r.kind === 'help' ? 'v_help' : 'v_' + r.verdict;
     resultKey = key;
     $('verdict').textContent = t(key);
     $('verdict').className = 'verdict ' + (r.kind === 'help' ? 'help' : r.verdict);
-    $('spoken').textContent = r.spoken;
+    resultData = r;
+    $('spoken').textContent = r.spoken[lang];
     show('result', true);
-    speak(r.spoken);
+    speak(r.spoken[lang]);
   }
 
   // ---------- Part B: I was cheated ----------
@@ -356,6 +359,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } f
     callReport();
   }
   async function callReport() {
+    const reqLang = lang; // the summary comes back in this language even if the UI switches meanwhile
     clearTransient(); show('type-box', false); showInputControls(false);
     show('working', true);
     let r;
@@ -372,10 +376,10 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } f
     show('working', false);
     report.facts = r.facts;
     if (r.next_question_id) return askQuestion(r.next_question_id);
-    report.summary = r.summary;
+    report.summary = r.summary; report.summaryLang = reqLang;
     $('summary-text').textContent = r.summary;
     show('check', false); show('summary', true);
-    speak(r.summary);
+    speak(r.summary, reqLang);
   }
   async function shareSummary() {
     const text = report.summary;
@@ -431,6 +435,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } f
   }
   function submitDrill(text) { drill.lastReply = text; callDrill(); }
   async function callDrill() {
+    const reqLang = lang;
     clearTransient(); show('type-box', false); showInputControls(false); show('drill-repeat', false);
     show('working', true);
     let r;
@@ -447,12 +452,13 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } f
     show('working', false);
     drill.outcomes = r.outcomes;
     if (r.next_step && !r.stop) return setCallerLine(null, r.next_step);
-    showDebrief(r.stop_line, r.debrief);
+    showDebrief(r.stop_line, r.debrief, reqLang);
   }
-  function showDebrief(stopLine, text) {
+  function showDebrief(stopLine, text, textLang) {
+    drill.debriefLang = textLang;
     show('check', false); show('debrief', true);
     $('debrief-text').textContent = (stopLine ? stopLine + '\n\n' : '') + text;
-    speak([...(stopLine ? [{ text: stopLine, pitch: 1.0 }] : []), { text, pitch: 1.0 }]);
+    speak([...(stopLine ? [{ text: stopLine, pitch: 1.0 }] : []), { text, pitch: 1.0 }], textLang);
   }
 
   // ---------- wiring ----------
@@ -465,23 +471,28 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } f
   $('urgent-repeat').onclick = () => speak(BC.urgent[lang]);
   $('urgent-back').onclick = goHome;
   $('summary-home').onclick = goHome;
-  $('read-summary').onclick = () => speak(report.summary);
+  $('read-summary').onclick = () => speak(report.summary, report.summaryLang || lang);
   $('share-summary').onclick = shareSummary;
   $('go-drill').onclick = () => { $('drill-pick').hidden = !$('drill-pick').hidden; };
   $('kyc-btn').onclick = () => startDrill('KYC');
   $('arrest-btn').onclick = () => startDrill('ARREST');
   $('drill-other').onclick = () => startDrill(drill.id === 'KYC' ? 'ARREST' : 'KYC');
   $('drill-repeat').onclick = () => speak([{ text: drill.lines ? drill.lines[lang] : drill.line, pitch: CALLER_PITCH }]);
-  $('read-debrief').onclick = () => speak($('debrief-text').textContent);
+  $('read-debrief').onclick = () => speak($('debrief-text').textContent, (drill && drill.debriefLang) || lang);
   $('debrief-home').onclick = goHome;
   $('back').onclick = goHome;
   $('mic').onclick = () => { if (active) { active.stop(); return; } netRetried = false; listen(); }; // tapping again = done
   $('done-btn').onclick = () => { if (active) active.stop(); };
   $('again').onclick = () => { netRetried = false; listen(); };
-  $('send').onclick = () => submit($('heard').dataset.text || '');
+  $('send').onclick = () => submit($('heard').value || '');
   $('type-instead').onclick = openTyping;
   $('send-typed').onclick = () => submit($('typed').value);
-  $('repeat').onclick = () => { if (lastSpoken) speak(lastSpoken); };
+  // Repeat speaks the CURRENT language's text (Part A answers are bilingual), with that language's voice.
+  $('repeat').onclick = () => {
+    if (mode === 'check' && resultData) speak(resultData.spoken[lang], lang);
+    else if (mode === 'check' && pendingQ) speak(pendingQ[lang], lang);
+    else if (lastSpoken) speak(lastSpoken.input, lastSpoken.lang);
+  };
   $('error-btn').onclick = () => { show('error', false); if (errAction) errAction(); };
 
   applyLang();

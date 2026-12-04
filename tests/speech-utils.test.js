@@ -66,3 +66,40 @@ test('once: finalising runs exactly once however many triggers fire', () => {
 test('listening timers match the agreed values', () => {
   assert.deepEqual([LISTEN.idleMs, LISTEN.noSpeechMs, LISTEN.capMs], [1800, 8000, 30000]);
 });
+
+import { normalizeNumbers } from '../public/speech-utils.js';
+import { containsDigits } from '../server/partC.js';
+
+test('normalizeNumbers: Hindi and English number words become digits', () => {
+  assert.ok(normalizeNumbers('गलती से पाँच हज़ार रुपये').includes('5000'));
+  assert.equal(normalizeNumbers('गलती से पाँच हज़ार रुपये'), 'गलती से 5000 रुपये');
+  assert.equal(normalizeNumbers('Paanch000 रुपए'), '5000 रुपए');
+  assert.equal(normalizeNumbers('गति से Paanch000 रुपए'), 'गति से 5000 रुपए');
+  assert.equal(normalizeNumbers('panch000'), '5000');
+  assert.equal(normalizeNumbers('two lakh rupees'), '200000 rupees');
+  assert.equal(normalizeNumbers('five thousand'), '5000');
+  assert.equal(normalizeNumbers('दो लाख'), '200000');
+  assert.equal(normalizeNumbers('एक सौ'), '100');
+  assert.equal(normalizeNumbers('5 हज़ार'), '5000');
+  assert.equal(normalizeNumbers('2.5 lakh'), '250000');
+  assert.equal(normalizeNumbers('हजार'.length ? 'दो हजार पाँच सौ' : ''), '2500');
+  assert.equal(normalizeNumbers('एक दो तीन चार पाँच छह'), '123456');
+  assert.equal(normalizeNumbers('I paid five thousand two hundred rupees.'), 'I paid 5200 rupees.');
+});
+
+test('normalizeNumbers: ordinary words stay (do, char, no one, एक/दो alone)', () => {
+  for (const s of ['do not share', 'Do you know', 'no one knows', 'मुझे दो मिनट दीजिए', 'आप एक आदमी से मिले', 'What do I do', 'hello', '']) {
+    assert.equal(normalizeNumbers(s), s);
+  }
+  assert.equal(normalizeNumbers('do rupees'), '2 rupees'); // next to rupees it is a number
+});
+
+test('drill digit check uses normalised numbers (and keeps the 4+ rule)', () => {
+  assert.equal(containsDigits('एक दो तीन चार पाँच छह'), true);
+  assert.equal(containsDigits('पाँच हज़ार'), true);
+  assert.equal(containsDigits('Paanch000'), true);
+  assert.equal(containsDigits('five thousand'), true);
+  assert.equal(containsDigits('one two three'), false);
+  assert.equal(containsDigits('do not share'), false);
+  assert.equal(containsDigits('no, I will call my bank'), false);
+});

@@ -37,3 +37,4 @@ textarea { width: 100%; font: inherit; font-size: 1.1rem; padding: 12px; border:
 .big.done { background: #b00020; border-color: #7a0010; color: #fff; }
 .heard:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+.hint { margin: 0 0 6px; font-size: 0.95rem; color: #444; }

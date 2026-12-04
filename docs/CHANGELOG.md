@@ -32,3 +32,8 @@
 - Listening UI: pulsing indicator, seconds counter, live transcript, Done button, own end-of-speech timers (1.8 s silence, 8 s nothing, 30 s cap), finalise-once guard.
 - Switching language no longer resets or changes the screen (re-speaks only urgent text, current question, current caller line). Drill responses carry both-language lines.
 - Speech: chunks up to ~220 chars, 150 ms after cancel, best-quality voice, rate 1.0 on iOS, iPhone voice tip. Helpers in `public/speech-utils.js` with tests.
+
+## 2026-12-04 (stage 7)
+- Part A schema is bilingual (`reason_en/hi`, `question_en/hi`, `help_text_en/hi`); each language filtered in its own language, either blocked -> fallback for both; `spoken: {en, hi}`. Reason must not restate the verdict.
+- Page: `speak()` picks the voice by the text's language; Repeat and result re-render in the current language; summary/debrief remember their language.
+- `normalizeNumbers` (speech-utils.js): Hindi/English number words and "Paanch000" to digits; also used by the drill digit check. Heard text is an editable textarea.

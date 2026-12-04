@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { callModel as defaultCallModel } from './llm.js';
+import { normalizeNumbers } from '../public/speech-utils.js';
 import { DRILL_FRAMING, DRILL_STOP_LINE, DRILL_OUTCOMES, DEBRIEF } from './content.js';
 
 // Caller lines come ONLY from this script; the model never writes them and they are not passed through filterText.
@@ -31,6 +32,7 @@ const DIGIT_WORDS = new Set([
 export function containsDigits(text) {
   const s = String(text ?? '');
   if (/[0-9०-९]/.test(s)) return true;
+  if (/[0-9]{4}/.test(normalizeNumbers(s))) return true; // "पाँच हज़ार", "five thousand", "Paanch000"
   let run = 0;
   for (const w of s.toLowerCase().normalize('NFD').split(/[^\p{L}\p{M}]+/u)) {
     if (!w) continue;
