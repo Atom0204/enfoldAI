@@ -48,7 +48,7 @@ B-frozen-shared summary (excerpt): "What I shared: OTP (the number itself is not
 
 ## 3. On a real phone
 
-Tested by hand on an iPhone (Chrome) and a laptop. Issues found were fixed: listening indicator and end of speech, language switch keeping the screen, number words to digits, Part B questions fitting the situation, and the second mic tap. The second-tap fix has not yet been re-checked on the iPhone.
+Tested by hand on an iPhone (Chrome) and a laptop. Issues found were fixed: listening indicator and end of speech, language switch keeping the screen, number words to digits, Part B questions fitting the situation, and the second mic tap.
 
 ## How to reproduce
 
