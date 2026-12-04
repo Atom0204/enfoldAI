@@ -1,5 +1,5 @@
 'use strict';
-import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers, once, LISTEN } from './speech-utils.js';
+import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers, once, LISTEN, resolveText, APP_VERSION } from './speech-utils.js';
 
 (() => {
   const T = {
@@ -70,6 +70,13 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
   let mode = 'check';       // 'check' (A), 'report' (B) or 'drill' (C)
   let drill = null;         // { id, outcomes, stepId, caller, line, lastReply }
   let report = null;        // { facts, qid, steps, lastAnswer, summary }
+  // fetch wrapper: warn (console only) if the server build differs from this page's build
+  async function apiFetch(url, init) {
+    const res = await fetch(url, init);
+    const v = res.headers.get('X-App-Version');
+    if (v !== APP_VERSION) console.warn('Server build differs from this page (server ' + v + ', page ' + APP_VERSION + '). Restart the server and reload.');
+    return res;
+  }
   const BC = window.B_CONTENT;
   const bQuestion = (id) => BC.questions.find((q) => q.id === id)[lang];
 
@@ -93,7 +100,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     if (resultKey) $('verdict').textContent = t(resultKey);
     if (errKey) $('error-text').textContent = t(errKey);
     $('heard-hint').textContent = t('heardHint');
-    if (resultData) $('spoken').textContent = resultData.spoken[lang];
+    if (resultData) $('spoken').textContent = resolveText(resultData.spoken, lang).text;
     $('soon').textContent = t('soon');
     $('call1930').textContent = t('call1930');
     $('lang-hi').setAttribute('aria-pressed', String(lang === 'hi'));
@@ -105,7 +112,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     $('drill-repeat').textContent = t('repeat');
     $('read-debrief').textContent = t('readOut');
     $('debrief-home').textContent = t('home');
-    $('prompt').textContent = mode === 'drill' && drill ? drillPrompt() : mode === 'report' && report && report.qid ? bQuestion(report.qid) : (pendingQ ? pendingQ[lang] : t('prompt'));
+    $('prompt').textContent = mode === 'drill' && drill ? drillPrompt() : mode === 'report' && report && report.qid ? bQuestion(report.qid) : (pendingQ ? resolveText(pendingQ, lang).text : t('prompt'));
     $('urgent-text').textContent = BC.urgent[lang];
     $('urgent-call').textContent = t('call1930');
     $('urgent-next').textContent = t('doneNext');
@@ -289,7 +296,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     if (!text) return;
     if (mode === 'report') return submitReport(text);
     if (mode === 'drill') return submitDrill(text);
-    if (original === null) original = text; else followups.push({ q: pendingQ ? pendingQ[lang] : '', a: text });
+    if (original === null) original = text; else followups.push({ q: pendingQ ? resolveText(pendingQ, lang).text : '', a: text });
     pendingQ = null;
     callServer();
   }
@@ -298,7 +305,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     show('working', true);
     let r;
     try {
-      const res = await fetch('/api/check', {
+      const res = await apiFetch('/api/check', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: original, lang, followups }),
       });
@@ -310,11 +317,11 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     }
     show('working', false);
     if (r.kind === 'question') {
-      pendingQ = r.question;
-      $('prompt').textContent = pendingQ[lang];
+      pendingQ = r.question ?? r.spoken;
+      $('prompt').textContent = resolveText(pendingQ, lang).text;
       showInputControls(true);
       $('typed').value = '';
-      speak(r.spoken[lang]);
+      { const q = resolveText(pendingQ, lang); speak(q.text, q.lang); }
       return;
     }
     const key = r.kind === 'help' ? 'v_help' : 'v_' + r.verdict;
@@ -322,9 +329,10 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     $('verdict').textContent = t(key);
     $('verdict').className = 'verdict ' + (r.kind === 'help' ? 'help' : r.verdict);
     resultData = r;
-    $('spoken').textContent = r.spoken[lang];
+    const shown = resolveText(r.spoken, lang); // never empty: other language, then the fixed not-sure text
+    $('spoken').textContent = shown.text;
     show('result', true);
-    speak(r.spoken[lang]);
+    speak(shown.text, shown.lang);
   }
 
   // ---------- Part B: I was cheated ----------
@@ -364,7 +372,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     show('working', true);
     let r;
     try {
-      const res = await fetch('/api/report', {
+      const res = await apiFetch('/api/report', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lang, facts: report.facts, answer: report.lastAnswer, question_id: report.qid, steps: report.steps }),
       });
@@ -409,7 +417,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     clearTransient(); showInputControls(false); show('working', true);
     let r;
     try {
-      const res = await fetch('/api/drill', {
+      const res = await apiFetch('/api/drill', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lang, scenario_id: id }),
       });
@@ -440,7 +448,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     show('working', true);
     let r;
     try {
-      const res = await fetch('/api/drill', {
+      const res = await apiFetch('/api/drill', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lang, scenario_id: drill.id, step_id: drill.stepId, reply: drill.lastReply, outcomes: drill.outcomes }),
       });
@@ -489,8 +497,8 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
   $('send-typed').onclick = () => submit($('typed').value);
   // Repeat speaks the CURRENT language's text (Part A answers are bilingual), with that language's voice.
   $('repeat').onclick = () => {
-    if (mode === 'check' && resultData) speak(resultData.spoken[lang], lang);
-    else if (mode === 'check' && pendingQ) speak(pendingQ[lang], lang);
+    if (mode === 'check' && resultData) { const x = resolveText(resultData.spoken, lang); speak(x.text, x.lang); }
+    else if (mode === 'check' && pendingQ) { const x = resolveText(pendingQ, lang); speak(x.text, x.lang); }
     else if (lastSpoken) speak(lastSpoken.input, lastSpoken.lang);
   };
   $('error-btn').onclick = () => { show('error', false); if (errAction) errAction(); };

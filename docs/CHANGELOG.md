@@ -37,3 +37,6 @@
 - Part A schema is bilingual (`reason_en/hi`, `question_en/hi`, `help_text_en/hi`); each language filtered in its own language, either blocked -> fallback for both; `spoken: {en, hi}`. Reason must not restate the verdict.
 - Page: `speak()` picks the voice by the text's language; Repeat and result re-render in the current language; summary/debrief remember their language.
 - `normalizeNumbers` (speech-utils.js): Hindi/English number words and "Paanch000" to digits; also used by the drill digit check. Heard text is an editable textarea.
+
+## 2026-12-04 (stage 8)
+- Page accepts old (string) and new ({en, hi}) answer shapes, never renders empty text (other language, then fixed not-sure text); static files are no-cache; /api sends X-App-Version and the page warns on mismatch.

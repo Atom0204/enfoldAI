@@ -103,3 +103,27 @@ test('drill digit check uses normalised numbers (and keeps the 4+ rule)', () => 
   assert.equal(containsDigits('do not share'), false);
   assert.equal(containsDigits('no, I will call my bank'), false);
 });
+
+import { resolveText, NOT_SURE_TEXT, APP_VERSION } from '../public/speech-utils.js';
+import { FALLBACK_TEXT } from '../server/content.js';
+
+test('resolveText: string (old server) is used for the current language', () => {
+  assert.deepEqual(resolveText('यह धोखा लगता है।', 'hi'), { text: 'यह धोखा लगता है।', lang: 'hi' });
+  assert.deepEqual(resolveText('This is odd.', 'en'), { text: 'This is odd.', lang: 'en' });
+});
+
+test('resolveText: bilingual object, other-language fallback, fixed not-sure text', () => {
+  assert.deepEqual(resolveText({ en: 'a', hi: 'b' }, 'hi'), { text: 'b', lang: 'hi' });
+  assert.deepEqual(resolveText({ en: '', hi: 'x' }, 'en'), { text: 'x', lang: 'hi' }); // voice follows the text
+  assert.deepEqual(resolveText({ en: '  ', hi: '' }, 'en'), { text: NOT_SURE_TEXT.en, lang: 'en' });
+  assert.deepEqual(resolveText({}, 'hi'), { text: NOT_SURE_TEXT.hi, lang: 'hi' });
+  assert.deepEqual(resolveText(undefined, 'en'), { text: NOT_SURE_TEXT.en, lang: 'en' });
+  assert.deepEqual(resolveText('', 'hi'), { text: NOT_SURE_TEXT.hi, lang: 'hi' });
+  assert.deepEqual(resolveText(null, 'en'), { text: NOT_SURE_TEXT.en, lang: 'en' });
+});
+
+test('page not-sure text matches the server fallback', () => {
+  assert.deepEqual(NOT_SURE_TEXT, FALLBACK_TEXT);
+});
+
+test('APP_VERSION is set', () => assert.ok(APP_VERSION));

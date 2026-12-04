@@ -8,7 +8,7 @@
 - Stage 4 (live-run fixes) done. First live run (flash-lite): A1-A8, B2 and the 4 drill classifier cases all PASS, 1-4 s per call (A8 9 s, B2 full flow 16 s).
 - Stage 6: iPhone fixes (listening UI, language switch keeps state, smoother speech). Tested in the built-in browser with a fake recognizer; real iPhone NOT yet re-tested.
 - Stage 7: Part A answers are bilingual from the server (language switch swaps text with no model call; Repeat uses the text's own voice); spoken numbers normalised to digits and the transcript is editable. Live (flash-lite): A2, A3, A4, A7, A8, B2 and drill cases pass; A1 passed on a second try after a 503. Latency 1.2-11 s (Gemini load varies).
-- `npm test`: 99 tests, stubbed model / fake client only.
+- `npm test`: 104 tests, stubbed model / fake client only.
 
 ## Not verified
 - Live model behaviour for A and B (no Gemini key): run `npm run live` (A1-A8, B2, C classifier).

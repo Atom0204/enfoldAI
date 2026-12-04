@@ -75,3 +75,20 @@ test('POST /api/report validates input and returns facts + next question', async
     assert.equal(j.facts.what_happened, 'A fake courier took money.');
   });
 });
+
+test('static files are no-cache and /api responses carry X-App-Version', async () => {
+  const { APP_VERSION } = await import('../public/speech-utils.js');
+  const server = createApp({ callModel: ok }).listen(0);
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    for (const p of ['/', '/app.js', '/speech-utils.js', '/style.css']) {
+      assert.equal((await fetch(base + p)).headers.get('cache-control'), 'no-cache', p);
+    }
+    const res = await fetch(base + '/api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: 'x', lang: 'en' }) });
+    assert.equal(res.headers.get('x-app-version'), APP_VERSION);
+    const bad = await fetch(base + '/api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(bad.headers.get('x-app-version'), APP_VERSION); // also on errors
+  } finally {
+    server.close();
+  }
+});

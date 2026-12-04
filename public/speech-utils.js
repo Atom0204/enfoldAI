@@ -160,3 +160,29 @@ export function normalizeNumbers(text) {
   }
   return out.join('');
 }
+
+// ---------- robust rendering of Part A answers ----------
+// Bump when the /api response shape changes; the server sends it as X-App-Version, the page warns on mismatch.
+export const APP_VERSION = '8';
+
+// Same text as FALLBACK_TEXT in server/content.js (a test checks they match).
+export const NOT_SURE_TEXT = {
+  en: "I'm not sure. Please ask your family or call 1930.",
+  hi: 'मुझे पक्का नहीं पता। अपने परिवार से पूछिए या 1930 पर फ़ोन कीजिए।',
+};
+
+/**
+ * Pick the text to show and speak from either shape: a plain string (old server) or { en, hi }.
+ * Falls back to the other language, then to the fixed "not sure" text. Returns { text, lang } where
+ * lang is the language of the returned text (for choosing the voice). Never returns empty text.
+ */
+export function resolveText(value, lang, fallbacks = NOT_SURE_TEXT) {
+  const clean = (v) => (typeof v === 'string' && v.trim() ? v : '');
+  if (typeof value === 'string') {
+    return clean(value) ? { text: value, lang } : { text: fallbacks[lang], lang };
+  }
+  const other = lang === 'hi' ? 'en' : 'hi';
+  if (clean(value?.[lang])) return { text: value[lang], lang };
+  if (clean(value?.[other])) return { text: value[other], lang: other };
+  return { text: fallbacks[lang], lang };
+}

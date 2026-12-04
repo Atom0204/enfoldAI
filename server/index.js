@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkMessage } from './partA.js';
 import { handleReport, QUESTION_IDS } from './partB.js';
+import { APP_VERSION } from '../public/speech-utils.js';
 import { startDrill, drillTurn, SCENARIOS, SCENARIO_IDS } from './partC.js';
 import { callModel as realCallModel } from './llm.js';
 
@@ -13,7 +14,9 @@ const isText = (v) => typeof v === 'string' && v.trim().length > 0 && v.length <
 export function createApp({ callModel = realCallModel } = {}) {
   const app = express();
   app.use(express.json({ limit: '50kb' }));
-  app.use(express.static(path.join(here, '..', 'public')));
+  app.use('/api', (_req, res, next) => { res.setHeader('X-App-Version', APP_VERSION); next(); });
+  // no-cache: phones must revalidate, so an updated app.js is never hidden behind a stale copy
+  app.use(express.static(path.join(here, '..', 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 
   app.post('/api/check', async (req, res) => {
     const { text, lang, followups = [] } = req.body ?? {};

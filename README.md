@@ -29,7 +29,7 @@ Then put your `GEMINI_API_KEY` in `.env`. Never commit `.env`. `.env.example` mu
 | Command | What it does |
 |---|---|
 | `npm start` | Server on http://localhost:3000 |
-| `npm test` | Offline, stubbed model, 99 tests |
+| `npm test` | Offline, stubbed model, 104 tests |
 | `npm run live` | Real Gemini checks (needs a key) |
 
 ## Try it on a phone
