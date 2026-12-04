@@ -49,6 +49,9 @@
 - Rate limiting / cost cap for the public `/api/check` endpoint.
 - App name (placeholder "Scam Saathi").
 
+## Decision (2026-12-04, source: user, deployed link)
+- Hosted on the Render free web service at https://enfoldai-ywpe.onrender.com, auto-deployed from `main`. Secrets (`GEMINI_API_KEY`) live only in Render's environment variables. Accepted trade-off: it sleeps after 15 min idle and takes 30-60 s to wake; open it shortly before a demo.
+
 - Stage 9: Part B first answer is classified (`situation`). Non-fraud cases get fixed bilingual help from code, never model text. Only Q1 decides; invalid or unparseable output = unclear (keeps the safe default of asking the questions).
 
 - 2026-12-04 (user test: "account frozen, they asked for an OTP" was asked "what time did you pay?"): Part B uses situation-based question tracks. The situation is decided by the first answer and re-decided once by a clarify question; the server stays stateless, the client carries `situation`. Shared-details cases get a fixed "call your bank, then 1930" line before the next question. No question asks for a code, PIN or number value (tested). English question wording avoids the verb+secret patterns the safety filter blocks (for example "told anyone an OTP" rather than "share an OTP").

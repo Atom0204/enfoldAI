@@ -55,3 +55,6 @@
 - `/api/report` accepts and returns `situation` (the client carries it). `public/b-content.js` now also mirrors the shared urgent line. Live check: B-frozen-shared, B-frozen-not-shared, B-frozen-unclear, B2.
 - Tests: new `tests/partBTracks.test.js`; updated old tests in `partB.test.js` and `api.test.js` (see commit message).
 - iPhone mic fix: one reused recogniser per language torn down whenever a session ends without onend, 350 ms gap after our own speech before `start()`, and a 2.5 s mic watchdog (one automatic retry with a fresh instance, then a clear "mic didn't start" message); pure logic `watchdogDecision` / `delayBeforeStart` in `speech-utils.js` (127 tests). Open the app with `?debug=1` to show an on-screen log of recognition events for iPhone testing.
+
+## 2026-12-04 (hosted link)
+- Docs: live app link https://enfoldai-ywpe.onrender.com in README (top, phone testing, text API examples, status), STATUS, decisions. README Part B feature line now describes the situation-based questions; test count 127.
