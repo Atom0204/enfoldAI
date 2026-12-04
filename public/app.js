@@ -13,6 +13,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
       kyc: '🏦 नकली बैंक KYC कॉल', arrest: '👮 नकली पुलिस वीडियो कॉल', otherDrill: '🎭 दूसरा अभ्यास कीजिए',
       practice: 'PRACTICE / अभ्यास', callerSays: 'कॉलर:',
       soon: 'यह जल्दी आ रहा है। अगर आपके साथ धोखा हुआ है, तो अभी 1930 पर फ़ोन कीजिए।',
+      helpCheck: '🔍 संदेश जाँचें',
       call1930: '📞 1930 पर फ़ोन करें', doneNext: 'हो गया, आगे →', readOut: '🔊 पढ़कर सुनाइए',
       share: '📤 परिवार को भेजिए', home: '🏠 होम', copied: 'कॉपी हो गया। अब परिवार को चिपकाकर भेज सकते हैं।',
       shareFail: 'भेज नहीं पाया। कृपया ऊपर लिखा सारांश दिखाइए या लिख लीजिए।',
@@ -34,6 +35,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
       kyc: '🏦 Fake bank KYC call', arrest: '👮 Fake police video call', otherDrill: '🎭 Try the other drill',
       practice: 'PRACTICE / अभ्यास', callerSays: 'Caller:',
       soon: 'Coming soon. If you have been cheated, call 1930 right now.',
+      helpCheck: '🔍 Check a message',
       call1930: '📞 Call 1930', doneNext: 'Done, next →', readOut: '🔊 Read it out',
       share: '📤 Share with family', home: '🏠 Home', copied: 'Copied. You can now paste it and send it to your family.',
       shareFail: 'Could not share. Please show the summary above or write it down.',
@@ -112,6 +114,8 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     $('drill-repeat').textContent = t('repeat');
     $('read-debrief').textContent = t('readOut');
     $('debrief-home').textContent = t('home');
+    $('help-check').textContent = t('helpCheck');
+    $('help-home').textContent = t('home');
     $('prompt').textContent = mode === 'drill' && drill ? drillPrompt() : mode === 'report' && report && report.qid ? bQuestion(report.qid) : (pendingQ ? resolveText(pendingQ, lang).text : t('prompt'));
     $('urgent-text').textContent = BC.urgent[lang];
     $('urgent-call').textContent = t('call1930');
@@ -183,7 +187,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     if (active) active.abort();
     resultKey = null; errKey = null; resultData = null; $('heard').value = '';
     original = null; followups = []; pendingQ = null; netRetried = false;
-    ['heard-box', 'type-box', 'working', 'error', 'result', 'novoice', 'listening', 'drill-repeat'].forEach((i) => show(i, false));
+    ['heard-box', 'type-box', 'working', 'error', 'result', 'novoice', 'listening', 'drill-repeat', 'help-check', 'help-home'].forEach((i) => show(i, false));
     $('typed').value = '';
   }
   function openCheck() {
@@ -329,6 +333,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     $('verdict').textContent = t(key);
     $('verdict').className = 'verdict ' + (r.kind === 'help' ? 'help' : r.verdict);
     resultData = r;
+    show('help-check', false); show('help-home', false);
     const shown = resolveText(r.spoken, lang); // never empty: other language, then the fixed not-sure text
     $('spoken').textContent = shown.text;
     show('result', true);
@@ -383,6 +388,17 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     }
     show('working', false);
     report.facts = r.facts;
+    if (r.help) { // not a fraud report (account problem, or suspicious but no loss): calm help, no fraud questions
+      show('type-box', false); showInputControls(false);
+      resultData = { spoken: r.help }; resultKey = 'v_help';
+      const h = resolveText(r.help, lang);
+      $('verdict').textContent = t('v_help'); $('verdict').className = 'verdict calm';
+      $('spoken').textContent = h.text;
+      show('help-check', r.situation === 'no_loss_suspicious'); show('help-home', true);
+      show('result', true);
+      speak(h.text, h.lang);
+      return;
+    }
     if (r.next_question_id) return askQuestion(r.next_question_id);
     report.summary = r.summary; report.summaryLang = reqLang;
     $('summary-text').textContent = r.summary;
@@ -496,8 +512,10 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
   $('type-instead').onclick = openTyping;
   $('send-typed').onclick = () => submit($('typed').value);
   // Repeat speaks the CURRENT language's text (Part A answers are bilingual), with that language's voice.
+  $('help-check').onclick = openCheck;
+  $('help-home').onclick = goHome;
   $('repeat').onclick = () => {
-    if (mode === 'check' && resultData) { const x = resolveText(resultData.spoken, lang); speak(x.text, x.lang); }
+    if ((mode === 'check' || mode === 'report') && resultData) { const x = resolveText(resultData.spoken, lang); speak(x.text, x.lang); }
     else if (mode === 'check' && pendingQ) { const x = resolveText(pendingQ, lang); speak(x.text, x.lang); }
     else if (lastSpoken) speak(lastSpoken.input, lastSpoken.lang);
   };

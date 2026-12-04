@@ -1,13 +1,13 @@
 import { callModel as defaultCallModel } from './llm.js';
 import { filterText, maskDigits, sanitizeFact } from './safety.js';
-import { REPORT_QUESTIONS, FACT_KEYS, SUMMARY_TEXT } from './content.js';
+import { REPORT_QUESTIONS, FACT_KEYS, SUMMARY_TEXT, SITUATIONS, REPORT_HELP } from './content.js';
 
 const nullableString = { type: ['string', 'null'] };
 const ALL_KEYS = [...FACT_KEYS, 'minutes_ago'];
 export const FACTS_SCHEMA = {
   type: 'object',
-  properties: { ...Object.fromEntries(FACT_KEYS.map((k) => [k, nullableString])), minutes_ago: { type: ['integer', 'null'] } },
-  required: ALL_KEYS,
+  properties: { ...Object.fromEntries(FACT_KEYS.map((k) => [k, nullableString])), minutes_ago: { type: ['integer', 'null'] }, situation: { type: 'string', enum: SITUATIONS } },
+  required: [...ALL_KEYS, 'situation'],
   additionalProperties: false,
 };
 
@@ -61,6 +61,8 @@ Return the full facts object, keeping known facts and adding anything new from t
 - fraud_type: a short label such as "fake courier payment" or "fake KYC call".
 - scammer_details: the name, phone number or UPI ID the other person used, exactly as given (digits may already be masked as XXXX).
 - transaction_ref: the reference number, exactly as given (may be masked as XXXX). If the user says they do not have it, null.
+- situation: judge ONLY from the answer to the first question ("What happened?"); for every other question return "unclear". lost_money = the person paid, money is gone, or they already shared secret details. no_loss_suspicious = they got a suspicious call or message but paid nothing and shared nothing. service_problem = an ordinary service problem that is not fraud (account blocked, forgot PIN, app not working, card stuck). unclear = anything else.
+  Examples: "मेरा खाता ब्लॉक हो गया है, मैं क्या करूँ?" -> service_problem. "someone called saying KYC expired, I didn't share anything" -> no_loss_suspicious. "I paid 2000 rupees to a courier man on UPI, now I think it's fake" -> lost_money.
 Example: question "How much money went?", answer "two thousand rupees" -> amount "2000", all other known facts unchanged.`;
 }
 
@@ -131,6 +133,7 @@ export async function handleReport(
   const question = REPORT_QUESTIONS[QUESTION_IDS.indexOf(question_id)];
 
   let merged = known;
+  let situation = 'unclear';
   try {
     const raw = await callModel({
       system: buildSystem(lang, question, known, now),
@@ -138,7 +141,9 @@ export async function handleReport(
       schema: FACTS_SCHEMA,
     });
     merged = { ...known };
-    const extracted = cleanFacts(JSON.parse(raw));
+    const parsed = JSON.parse(raw);
+    const extracted = cleanFacts(parsed);
+    if (question_id === 'what' && SITUATIONS.includes(parsed?.situation)) situation = parsed.situation; // only the first answer decides
     for (const k of ALL_KEYS) if (extracted[k] != null) merged[k] = extracted[k];
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
@@ -146,8 +151,13 @@ export async function handleReport(
     if (question_id === 'what' && merged.what_happened == null) merged.what_happened = masked.slice(0, MAX_FACT_LEN);
   }
 
+  // Not a fraud report: fixed help (no model text), no fraud questions, no summary.
+  if (question_id === 'what' && (situation === 'service_problem' || situation === 'no_loss_suspicious')) {
+    return { done: true, situation, help: REPORT_HELP[situation], facts: merged, next_question_id: null, summary: null };
+  }
   const next = nextQuestionId(merged, question_id);
   return {
+    situation,
     facts: merged,
     next_question_id: next,
     summary: next ? null : buildSummary(merged, lang, steps, now),

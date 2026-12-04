@@ -164,3 +164,71 @@ test('extraction prompt asks for first person and relative minutes', async () =>
   await handleReport({ lang: 'hi', facts: {}, answer: 'x', question_id: 'what' }, { callModel: hi, now: NOW });
   assert.match(hi.calls[0].system, /मैंने/);
 });
+
+// ---- stage 9: not every "I was cheated" answer is a fraud report ----
+import { REPORT_HELP } from '../server/content.js';
+const withSituation = (situation, over = {}) => ({ ...facts(over), situation });
+
+test('account blocked as the first answer: help returned, no Q2, no fraud summary', async () => {
+  const r = await run({ facts: {}, answer: 'मेरा खाता ब्लॉक हो गया है, मैं क्या करूँ?', question_id: 'what' }, stub(withSituation('service_problem', { what_happened: 'Account blocked.' })));
+  assert.equal(r.done, true);
+  assert.equal(r.situation, 'service_problem');
+  assert.equal(r.next_question_id, null);
+  assert.equal(r.summary, null);
+  assert.deepEqual(r.help, REPORT_HELP.service_problem);
+  assert.match(r.help.en, /not a scam report/);
+  assert.match(r.help.en, /card or passbook/);
+  assert.match(r.help.hi, /कार्ड या पासबुक/);
+});
+
+test('suspicious but no loss: help mentions Check message and cybercrime.gov.in', async () => {
+  const r = await run({ facts: {}, answer: "someone called saying KYC expired, I didn't share anything", question_id: 'what' }, stub(withSituation('no_loss_suspicious')));
+  assert.equal(r.done, true);
+  assert.equal(r.situation, 'no_loss_suspicious');
+  assert.equal(r.summary, null);
+  assert.match(r.help.en, /Check message/);
+  assert.match(r.help.en, /cybercrime\.gov\.in/);
+  assert.match(r.help.hi, /संदेश जाँचें/);
+});
+
+test('B2 courier (lost_money) continues with the questions as before', async () => {
+  const r = await run({ facts: {}, answer: 'I paid 2000 to a courier man on UPI', question_id: 'what' },
+    stub(withSituation('lost_money', { what_happened: 'I paid a courier.', amount: '2000' })));
+  assert.equal(r.done, undefined);
+  assert.equal(r.help, undefined);
+  assert.equal(r.next_question_id, 'time');
+});
+
+test('unclear, missing or invalid situation continues as before', async () => {
+  for (const model of [stub(withSituation('unclear', { what_happened: 'x' })), stub(facts({ what_happened: 'x' })), stub(withSituation('banana', { what_happened: 'x' })), stub('not json')]) {
+    const r = await run({ facts: {}, answer: 'something happened', question_id: 'what' }, model);
+    assert.equal(r.help, undefined);
+    assert.equal(r.next_question_id, 'time');
+  }
+});
+
+test('only the first answer decides the situation', async () => {
+  const r = await run({ facts: { what_happened: 'paid' }, answer: 'my account is blocked', question_id: 'time' }, stub(withSituation('service_problem', { time_of_payment: 'now' })));
+  assert.equal(r.help, undefined);
+  assert.equal(r.situation, 'unclear');
+  assert.equal(r.next_question_id, 'amount');
+});
+
+test('extraction prompt explains situation with examples', async () => {
+  const model = stub(withSituation('unclear'));
+  await run({ facts: {}, answer: 'x', question_id: 'what' }, model);
+  assert.match(model.calls[0].system, /service_problem/);
+  assert.match(model.calls[0].system, /no_loss_suspicious/);
+  assert.match(model.calls[0].system, /मेरा खाता ब्लॉक हो गया है/);
+});
+
+test('help texts never ask for secrets (filter-safe) and carry no stray numbers or links', async () => {
+  const { filterText } = await import('../server/safety.js');
+  for (const h of Object.values(REPORT_HELP)) {
+    for (const lang of ['en', 'hi']) {
+      const f = filterText(h[lang], lang);
+      assert.equal(f.blocked, false, h[lang]);
+      assert.equal(f.text, h[lang]);
+    }
+  }
+});

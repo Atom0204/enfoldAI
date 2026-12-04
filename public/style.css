@@ -38,3 +38,4 @@ textarea { width: 100%; font: inherit; font-size: 1.1rem; padding: 12px; border:
 .heard:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
 .hint { margin: 0 0 6px; font-size: 0.95rem; color: #444; }
+.verdict.calm { background: #e8f0fa; color: #0b2a4a; border-color: #0b2a4a; }

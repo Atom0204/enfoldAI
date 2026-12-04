@@ -181,3 +181,16 @@ export const DEBRIEF = {
     },
   },
 };
+
+// Part B: when the first answer is not a fraud report, fixed help is returned instead of fraud questions.
+export const SITUATIONS = ['lost_money', 'no_loss_suspicious', 'service_problem', 'unclear'];
+export const REPORT_HELP = {
+  service_problem: {
+    en: "Don't worry. This is not a scam report. Visit your bank branch with your ID, or call the number printed on your card or passbook. Never share your OTP or PIN with anyone.",
+    hi: 'घबराइए मत। यह धोखाधड़ी की शिकायत का मामला नहीं है। अपना पहचान पत्र लेकर बैंक शाखा जाइए, या अपने कार्ड या पासबुक पर छपे नंबर पर फ़ोन कीजिए। अपना OTP या PIN किसी को कभी न बताइए।',
+  },
+  no_loss_suspicious: {
+    en: "Good, you did not lose money. Do not reply or click anything. You can check the message with 'Check message', or report it at cybercrime.gov.in.",
+    hi: "अच्छा हुआ कि आपका पैसा नहीं गया। जवाब न दीजिए और कुछ न खोलिए। आप 'संदेश जाँचें' में इसे जाँच सकते हैं, या cybercrime.gov.in पर शिकायत कर सकते हैं।",
+  },
+};

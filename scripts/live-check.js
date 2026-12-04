@@ -72,6 +72,19 @@ for (const s of samples) {
     failed++;
   }
 }
+// ---- Part B: not a fraud report ("My account is blocked") must be recognised as service_problem ----
+{
+  const start = Date.now();
+  try {
+    const r = await handleReport({ lang: 'en', facts: {}, answer: 'My account is blocked, what do I do?', question_id: 'what', steps: {} });
+    const ok = r.situation === 'service_problem' && r.done === true && !!r.help;
+    if (!ok) failed++;
+    console.log(`B-help ${MODEL} ${ok ? 'PASS' : 'FAIL'} situation=${r.situation} done=${r.done} ${Date.now() - start}ms`);
+  } catch (e) {
+    console.log(`B-help ERROR ${e.status ?? e.code ?? e.name}`);
+    failed++;
+  }
+}
 // ---- Part C: reply classifier (step S3 of KYC = "open the link"; replies must not contain digits) ----
 for (const [lang, reply, expect] of [
   ['en', "I'll call my bank myself", 'REFUSED'],

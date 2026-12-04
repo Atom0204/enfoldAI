@@ -48,3 +48,5 @@
 - Is the keyword filter too strict for useful Hindi/English reasons (e.g. "asks for your UPI PIN" is replaced by the fallback)? Check with `npm run live`.
 - Rate limiting / cost cap for the public `/api/check` endpoint.
 - App name (placeholder "Scam Saathi").
+
+- Stage 9: Part B first answer is classified (`situation`). Non-fraud cases get fixed bilingual help from code, never model text. Only Q1 decides; invalid or unparseable output = unclear (keeps the safe default of asking the questions).

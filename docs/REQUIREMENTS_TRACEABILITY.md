@@ -40,3 +40,5 @@
 | A | Bilingual answers, independent filtering, both <= 40 words, reason does not restate verdict | partA.test.js: "verdict is bilingual...", "each language is filtered independently...", "spoken.en and spoken.hi are each <= 40 words", "prompt: both languages..." |
 | Speech | Number normalisation, false positives, drill digit check | speech-utils.test.js: "normalizeNumbers..." tests |
 | Speech | Language switch swaps text; Repeat uses the new language voice | Browser check with stub (fake voices); real iPhone NOT yet re-tested |
+
+- Part B situation triage (account blocked / no loss gets help, not fraud questions): `server/partB.js`, `server/content.js` REPORT_HELP, `public/app.js` callReport; tests in `tests/partB.test.js` (stage 9).
