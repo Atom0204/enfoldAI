@@ -29,7 +29,7 @@ Then put your `GEMINI_API_KEY` in `.env`. Never commit `.env`. `.env.example` mu
 | Command | What it does |
 |---|---|
 | `npm start` | Server on http://localhost:3000 |
-| `npm test` | Offline, stubbed model, 83 tests |
+| `npm test` | Offline, stubbed model, 92 tests |
 | `npm run live` | Real Gemini checks (needs a key) |
 
 ## Try it on a phone
@@ -40,7 +40,7 @@ The microphone needs HTTPS. Use Chrome on Android.
 
 Alternative: Render free tier (build `npm install`, start `npm start`, set `GEMINI_API_KEY` as an environment variable; it sleeps after 15 minutes idle and takes 30-60 s to wake).
 
-No Hindi voice? Install one in Settings -> Accessibility -> Text-to-speech. iPhone Safari falls back to typing.
+No Hindi voice? Android: Settings -> Accessibility -> Text-to-speech. iPhone: Settings -> Accessibility -> Spoken Content -> Voices -> Hindi -> download the Enhanced voice. On iPhone, tap "Done" when you finish speaking (its own end-of-speech detection is unreliable); if speech input is missing the app falls back to typing.
 
 ## Model
 Default `MODEL=gemini-3.5-flash-lite` (1-4 s per call). `gemini-3.6-flash` is higher quality but measured 6-14 s per call, too slow for spoken answers.

@@ -15,7 +15,11 @@ export const OUTCOME_SCHEMA = {
 };
 
 const scenarioOf = (id) => SCENARIOS.find((s) => s.id === id);
-const publicStep = (step, lang) => ({ id: step.id, line: lang === 'hi' ? step.line_hi : step.line_en });
+const publicStep = (step, lang) => ({
+  id: step.id,
+  line: lang === 'hi' ? step.line_hi : step.line_en,
+  lines: { en: step.line_en, hi: step.line_hi }, // lets the page switch language mid-drill
+});
 
 // ---- digits and spoken digit words (4+ in a row) ----
 const DIGIT_WORDS = new Set([
@@ -86,6 +90,7 @@ export function startDrill({ lang, scenario_id }) {
   return {
     scenario_id: sc.id,
     caller: lang === 'hi' ? sc.caller_hi : sc.caller_en,
+    callers: { en: sc.caller_en, hi: sc.caller_hi },
     framing: DRILL_FRAMING[lang],
     step: publicStep(sc.steps[0], lang),
   };

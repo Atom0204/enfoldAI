@@ -30,3 +30,10 @@ textarea { width: 100%; font: inherit; font-size: 1.1rem; padding: 12px; border:
 .summary { font: inherit; font-size: 1.05rem; white-space: pre-wrap; word-break: break-word; padding: 12px; background: #f7f7f7; border: 2px solid #555; border-radius: 12px; }
 .banner { position: sticky; top: 0; z-index: 5; margin: 0 0 8px; padding: 10px; text-align: center; font-weight: 800; background: #f5a300; color: #111; border: 3px solid #111; border-radius: 10px; }
 #prompt { white-space: pre-line; }
+.listening { margin: 12px 0; padding: 12px; border: 4px solid #b00020; border-radius: 14px; background: #fff0f0; }
+.rec { display: flex; align-items: center; gap: 12px; font-size: 1.3rem; font-weight: 800; color: #7a0010; margin: 0 0 8px; }
+.dot { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #d50000; animation: pulse 1s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(213, 0, 0, .7); } 70% { box-shadow: 0 0 0 18px rgba(213, 0, 0, 0); } 100% { box-shadow: 0 0 0 0 rgba(213, 0, 0, 0); } }
+.big.done { background: #b00020; border-color: #7a0010; color: #fff; }
+.heard:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none; } }

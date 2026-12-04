@@ -1,10 +1,12 @@
 'use strict';
+import { chunkText, pickBestVoice, speechRate, buildTranscript, once, LISTEN } from './speech-utils.js';
+
 (() => {
   const T = {
     hi: {
       title: 'स्कैम साथी', check: 'संदेश जाँचें', report: 'मेरे साथ धोखा हुआ', drill: 'अभ्यास',
       back: '← वापस', typeInstead: 'लिखकर बताइए', mic: 'बोलने के लिए दबाइए',
-      listening: 'सुन रहा हूँ… बोलिए।',
+      listening: 'सुन रहा हूँ… अभी बोलिए', done: '✋ बोल लिया', tapMic: 'भाषा बदल गई। माइक दोबारा दबाइए और बोलिए।', secs: 'सेकंड',
       prompt: 'संदेश पढ़कर सुनाइए, या बताइए कि फ़ोन पर क्या कहा गया।',
       typePh: 'यहाँ लिखिए', send: '✔ जाँचिए', again: '↻ दोबारा बोलिए', repeat: '🔊 फिर सुनिए',
       working: 'जाँच रहा हूँ… कृपया रुकिए।', heardLabel: 'मैंने सुना: ',
@@ -20,12 +22,12 @@
       eUnsupported: 'इस फ़ोन में बोलकर बताना काम नहीं करता। कृपया लिखकर बताइए।',
       eNetwork: 'इंटरनेट की दिक्कत है। कृपया जाँचकर दोबारा कोशिश कीजिए।',
       eServer: 'कुछ गड़बड़ हो गई। कृपया दोबारा कोशिश कीजिए।', bAgain: '↻ दोबारा कोशिश कीजिए',
-      noVoice: 'इस फ़ोन में हिंदी आवाज़ नहीं मिली, इसलिए जवाब सिर्फ़ लिखा दिख रहा है। हिंदी आवाज़ जोड़ने के लिए: Settings → Accessibility → Text-to-speech → Install voice data → Hindi',
+      noVoice: 'इस फ़ोन में हिंदी आवाज़ नहीं मिली, इसलिए जवाब सिर्फ़ लिखा दिख रहा है। हिंदी आवाज़ जोड़ने के लिए: Settings → Accessibility → Text-to-speech → Install voice data → Hindi। iPhone: Settings → Accessibility → Spoken Content → Voices → Hindi → Enhanced आवाज़ डाउनलोड कीजिए।',
     },
     en: {
       title: 'Scam Saathi', check: 'Check message', report: 'I was cheated', drill: 'Practice',
       back: '← Back', typeInstead: 'Type instead', mic: 'Tap to speak',
-      listening: 'Listening… please speak.',
+      listening: 'Listening… speak now', done: '✋ Done', tapMic: 'Language changed. Tap the mic again and speak.', secs: 's',
       prompt: 'Read out the message, or tell me what was said on the call.',
       typePh: 'Type here', send: '✔ Check it', again: '↻ Try again', repeat: '🔊 Repeat',
       working: 'Checking… please wait.', heardLabel: 'I heard: ',
@@ -41,7 +43,7 @@
       eUnsupported: 'Speaking does not work on this phone. Please type instead.',
       eNetwork: 'There is an internet problem. Please check and try again.',
       eServer: 'Something went wrong. Please try again.', bAgain: '↻ Try again',
-      noVoice: 'No English voice found on this phone, so the answer is shown as text only. To add a voice: Settings → Accessibility → Text-to-speech → Install voice data',
+      noVoice: 'No English voice found on this phone, so the answer is shown as text only. To add a voice: Settings → Accessibility → Text-to-speech → Install voice data. iPhone: Settings → Accessibility → Spoken Content → Voices → English → download the Enhanced voice.',
     },
   };
   const TAG = { hi: 'hi-IN', en: 'en-IN' };
@@ -57,6 +59,11 @@
   let lastSpoken = '';
   let netRetried = false;
   let voiceCache = null;
+  const voiceByLang = {};
+  let speakToken = 0;
+  let active = null;        // current listening session { stop, abort }
+  let resultKey = null;     // verdict label key currently shown (Part A)
+  let errKey = null;        // error text key currently shown
   let errAction = null;
   let recognizing = false;
   let mode = 'check';       // 'check' (A), 'report' (B) or 'drill' (C)
@@ -80,7 +87,11 @@
     $('repeat').textContent = t('repeat');
     $('typed').placeholder = t('typePh');
     $('working').textContent = t('working');
-    $('listening').textContent = t('listening');
+    $('listen-label').textContent = t('listening');
+    $('done-btn').textContent = t('done');
+    if (resultKey) $('verdict').textContent = t(resultKey);
+    if (errKey) $('error-text').textContent = t(errKey);
+    if ($('heard').dataset.text) $('heard').textContent = t('heardLabel') + $('heard').dataset.text;
     $('soon').textContent = t('soon');
     $('call1930').textContent = t('call1930');
     $('lang-hi').setAttribute('aria-pressed', String(lang === 'hi'));
@@ -101,23 +112,31 @@
     $('share-summary').textContent = t('share');
     $('summary-home').textContent = t('home');
   }
+  // Switching language never resets or changes the screen: it relabels, and re-speaks only where the
+  // screen is a prompt (urgent steps, current question, current caller line).
   function setLang(l) {
+    if (l === lang) return;
     lang = l;
     try { localStorage.setItem('lang', l); } catch (e) { /* ignore */ }
-    voiceCache = null;
     stopSpeech();
-    if (mode === 'drill' && $('home').hidden && drill) startDrill(drill.id);
-    else if (mode === 'report' && $('home').hidden) openReport();
-    else if (!$('check').hidden) openCheck();
-    else applyLang();
-    show('soon', false); show('call1930', false);
+    const wasListening = !!active;
+    if (active) active.abort();
+    applyLang();
+    if (wasListening) { $('error-text').textContent = t('tapMic'); errKey = 'tapMic'; show('error-btn', false); show('error', true); }
+    if (mode === 'report' && report) {
+      if (!$('urgent').hidden) speak(BC.urgent[lang]);
+      else if (!$('check').hidden && report.qid) speak(bQuestion(report.qid));
+    } else if (mode === 'drill' && drill && !$('check').hidden && drill.stepId && drill.lines) {
+      speak([{ text: drill.lines[lang], pitch: CALLER_PITCH }]);
+    }
   }
 
   // ---------- speech output ----------
-  function stopSpeech() { if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+  function stopSpeech() { speakToken++; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   function loadVoices() {
-    if (voiceCache) return Promise.resolve(voiceCache);
+    if (voiceCache && voiceCache.length) return Promise.resolve(voiceCache);
     return new Promise((resolve) => {
       const ss = window.speechSynthesis;
       const done = () => { voiceCache = ss.getVoices(); resolve(voiceCache); };
@@ -126,31 +145,34 @@
       setTimeout(done, 1500);
     });
   }
-  function pickVoice(voices) {
-    const norm = (v) => v.lang.replace('_', '-').toLowerCase();
-    const want = TAG[lang].toLowerCase();
-    return voices.find((v) => norm(v) === want) || voices.find((v) => norm(v).startsWith(lang)) || null;
-  }
   // `input` is a string (helper voice) or [{ text, pitch }] segments (caller voice uses a lower pitch).
   async function speak(input) {
     lastSpoken = input;
     const segments = typeof input === 'string' ? [{ text: input, pitch: 1.0 }] : input;
     if (!('speechSynthesis' in window)) { show('novoice', false); return; }
     stopSpeech();
-    const voice = pickVoice(await loadVoices());
+    const token = speakToken;
+    // wait ~150 ms after cancel(): speaking straight after cancel() glitches on iOS WebKit
+    const [voices] = await Promise.all([loadVoices(), sleep(150)]);
+    if (token !== speakToken) return; // a newer speak() or stop took over
+    const key = lang;
+    if (!voiceByLang[key]) voiceByLang[key] = pickBestVoice(voices, lang, TAG[lang]);
+    const voice = voiceByLang[key];
     if (!voice) { $('novoice').textContent = t('noVoice'); show('novoice', true); return; }
     show('novoice', false);
-    // Chrome cuts long utterances, so speak sentence by sentence.
-    segments.forEach(({ text, pitch }) => text.split(/\n+/).flatMap((l) => l.split(/(?<=[.!?।])\s+/)).forEach((s) => {
-      if (!s.trim()) return;
-      const u = new SpeechSynthesisUtterance(s.trim());
-      u.voice = voice; u.lang = voice.lang; u.rate = 0.9; u.pitch = pitch;
+    const rate = speechRate(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
+    // fewer, longer utterances (<= ~220 chars, split at sentence ends) sound smoother; still short enough for Chrome's cutoff
+    segments.forEach(({ text, pitch }) => chunkText(text).forEach((chunk) => {
+      const u = new SpeechSynthesisUtterance(chunk);
+      u.voice = voice; u.lang = voice.lang; u.rate = rate; u.pitch = pitch;
       speechSynthesis.speak(u);
     }));
   }
 
   // ---------- screens ----------
   function resetCheck() {
+    if (active) active.abort();
+    resultKey = null; errKey = null; $('heard').dataset.text = '';
     original = null; followups = []; pendingQ = null; netRetried = false;
     ['heard-box', 'type-box', 'working', 'error', 'result', 'novoice', 'listening', 'drill-repeat'].forEach((i) => show(i, false));
     $('typed').value = '';
@@ -178,11 +200,13 @@
   }
   function clearTransient() {
     ['heard-box', 'error', 'result', 'working', 'listening', 'novoice'].forEach((i) => show(i, false));
+    errKey = null;
   }
 
   function showError(key, btnKey, action, typingOnly) {
     clearTransient();
     $('error-text').textContent = t(key);
+    errKey = key;
     show('error-btn', !!btnKey);
     if (btnKey) $('error-btn').textContent = t(btnKey);
     errAction = action;
@@ -193,35 +217,62 @@
   function openTyping() { show('type-box', true); $('typed').focus(); }
 
   // ---------- speech input ----------
+  // iOS WebKit's own end-of-speech detection is unreliable, so we run our own: live transcript,
+  // a Done button, 1.8 s silence after the first result, 8 s with nothing heard, 30 s hard cap.
   function listen() {
     if (!SR || recognizing) return;
     clearTransient();
-    stopSpeech();
+    stopSpeech(); // cancel our own voice so the mic does not pick it up
+    $('live').textContent = ''; $('listen-secs').textContent = '0' + t('secs');
     show('listening', true);
     const rec = new SR();
     rec.lang = TAG[lang];
     rec.continuous = false;
-    rec.interimResults = false;
+    rec.interimResults = true;
     rec.maxAlternatives = 1;
-    let heard = '';
+    let transcript = '';
     let err = null;
+    let gotResult = false;
+    let aborted = false;
+    let secs = 0;
+    let idleTimer; let noSpeechTimer; let capTimer; let tick; let stopTimer;
     recognizing = true;
-    rec.onresult = (e) => { heard = Array.from(e.results).map((r) => r[0].transcript).join(' ').trim(); };
-    rec.onerror = (e) => { err = e.error; };
-    rec.onend = () => { // always finalise here, even if onresult never fired
-      recognizing = false;
+
+    const finalise = once(() => { // exactly once: stop(), onend and the timers can all get here
+      recognizing = false; active = null;
+      [idleTimer, noSpeechTimer, capTimer, stopTimer].forEach(clearTimeout);
+      clearInterval(tick);
       show('listening', false);
+      if (aborted) return;
       if (err === 'not-allowed' || err === 'service-not-allowed') {
         return showError('eBlocked', 'bType', openTyping, true); // never retry
       }
-      if (err === 'network') {
+      if (err === 'network' && !transcript) {
         if (!netRetried) { netRetried = true; return listen(); }
         return showError('eNetwork', 'bRetry', () => { netRetried = false; listen(); });
       }
-      if (heard) { showHeard(heard); return; }
+      if (transcript) return showHeard(transcript);
       showError('eNoSpeech', 'bRetry', listen); // no-speech, aborted, or silence
+    });
+    const stop = () => {
+      try { rec.stop(); } catch (e) { /* already stopped */ }
+      stopTimer = setTimeout(finalise, LISTEN.stopFallbackMs); // iOS may never fire onend
     };
-    try { rec.start(); } catch (e) { recognizing = false; showError('eUnsupported', null, null, true); }
+    active = { stop, abort: () => { aborted = true; try { rec.abort(); } catch (e) { /* ignore */ } finalise(); } };
+
+    rec.onresult = (e) => {
+      gotResult = true;
+      transcript = buildTranscript(e.results); // final + interim
+      $('live').textContent = transcript;
+      clearTimeout(noSpeechTimer); clearTimeout(idleTimer);
+      idleTimer = setTimeout(stop, LISTEN.idleMs);
+    };
+    rec.onerror = (e) => { err = e.error; };
+    rec.onend = finalise;
+    noSpeechTimer = setTimeout(() => { if (!gotResult) stop(); }, LISTEN.noSpeechMs);
+    capTimer = setTimeout(stop, LISTEN.capMs);
+    tick = setInterval(() => { secs += 1; $('listen-secs').textContent = secs + t('secs'); }, 1000);
+    try { rec.start(); } catch (e) { finalise(); showError('eUnsupported', null, null, true); }
   }
   function showHeard(text) {
     clearTransient();
@@ -265,6 +316,7 @@
       return;
     }
     const key = r.kind === 'help' ? 'v_help' : 'v_' + r.verdict;
+    resultKey = key;
     $('verdict').textContent = t(key);
     $('verdict').className = 'verdict ' + (r.kind === 'help' ? 'help' : r.verdict);
     $('spoken').textContent = r.spoken;
@@ -343,7 +395,7 @@
   // ---------- Part C: scam drill ----------
   // Caller lines come from the server script only; the page just speaks them in a lower-pitched voice.
   const CALLER_PITCH = 0.8;
-  const drillPrompt = () => '📞 ' + t('callerSays') + ' ' + drill.caller + '\n' + drill.line;
+  const drillPrompt = () => '📞 ' + t('callerSays') + ' ' + (drill.callers ? drill.callers[lang] : drill.caller) + '\n' + (drill.lines ? drill.lines[lang] : drill.line);
   async function startDrill(id) {
     mode = 'drill'; stopSpeech();
     ['home', 'urgent', 'summary', 'debrief', 'drill-pick'].forEach((i) => show(i, false));
@@ -363,11 +415,12 @@
       return showError(e.message === 'server' ? 'eServer' : 'eNetwork', 'bAgain', () => startDrill(id));
     }
     show('working', false);
+    drill.callers = r.callers;
     setCallerLine(r.caller, r.step, [{ text: r.framing, pitch: 1.0 }]);
   }
   function setCallerLine(caller, step, before = []) {
     if (caller) drill.caller = caller;
-    drill.stepId = step.id; drill.line = step.line;
+    drill.stepId = step.id; drill.line = step.line; drill.lines = step.lines;
     $('prompt').textContent = drillPrompt();
     $('typed').value = '';
     clearTransient(); show('type-box', false);
@@ -418,11 +471,12 @@
   $('kyc-btn').onclick = () => startDrill('KYC');
   $('arrest-btn').onclick = () => startDrill('ARREST');
   $('drill-other').onclick = () => startDrill(drill.id === 'KYC' ? 'ARREST' : 'KYC');
-  $('drill-repeat').onclick = () => speak([{ text: drill.line, pitch: CALLER_PITCH }]);
+  $('drill-repeat').onclick = () => speak([{ text: drill.lines ? drill.lines[lang] : drill.line, pitch: CALLER_PITCH }]);
   $('read-debrief').onclick = () => speak($('debrief-text').textContent);
   $('debrief-home').onclick = goHome;
   $('back').onclick = goHome;
-  $('mic').onclick = () => { netRetried = false; listen(); };
+  $('mic').onclick = () => { if (active) { active.stop(); return; } netRetried = false; listen(); }; // tapping again = done
+  $('done-btn').onclick = () => { if (active) active.stop(); };
   $('again').onclick = () => { netRetried = false; listen(); };
   $('send').onclick = () => submit($('heard').dataset.text || '');
   $('type-instead').onclick = openTyping;

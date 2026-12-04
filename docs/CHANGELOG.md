@@ -27,3 +27,8 @@
 
 ## 2026-12-04 (stage 5)
 - README rewritten to match the current app (Parts A-C, safety, setup, model results, demo script).
+
+## 2026-12-04 (stage 6, iPhone fixes)
+- Listening UI: pulsing indicator, seconds counter, live transcript, Done button, own end-of-speech timers (1.8 s silence, 8 s nothing, 30 s cap), finalise-once guard.
+- Switching language no longer resets or changes the screen (re-speaks only urgent text, current question, current caller line). Drill responses carry both-language lines.
+- Speech: chunks up to ~220 chars, 150 ms after cancel, best-quality voice, rate 1.0 on iOS, iPhone voice tip. Helpers in `public/speech-utils.js` with tests.

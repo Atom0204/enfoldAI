@@ -59,7 +59,11 @@
 
       <button class="big mic" id="mic"><span class="ico">🎤</span> <span id="mic-label"></span></button>
       <button class="big alt" id="drill-repeat" hidden></button>
-      <p id="listening" class="notice" hidden></p>
+      <div id="listening" class="listening" role="status" hidden>
+        <p class="rec"><span class="dot" aria-hidden="true"></span><span id="listen-label"></span> <span id="listen-secs"></span></p>
+        <p id="live" class="heard"></p>
+        <button class="big done" id="done-btn"></button>
+      </div>
 
       <div id="heard-box" hidden>
         <p class="heard" id="heard"></p>
@@ -90,6 +94,6 @@
     </section>
   </main>
   <script src="b-content.js"></script>
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

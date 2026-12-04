@@ -129,3 +129,13 @@ test('debrief lines are filtered-safe wording (no request for secrets)', () => {
 test('model errors propagate', async () => {
   await assert.rejects(drillTurn({ lang: 'en', scenario_id: 'KYC', step_id: 'S1', reply: 'x', outcomes: [] }, { callModel: async () => { throw new Error('net'); } }));
 });
+
+test('drill responses carry both-language lines (for switching language mid-drill)', async () => {
+  const start = startDrill({ lang: 'en', scenario_id: 'KYC' });
+  assert.equal(start.step.lines.en, start.step.line);
+  assert.ok(/[\u0900-\u097F]/.test(start.step.lines.hi));
+  assert.ok(start.callers.en && start.callers.hi);
+  const r = await drillTurn({ lang: 'hi', scenario_id: 'KYC', step_id: 'S1', reply: 'no', outcomes: [] }, { callModel: async () => '{"outcome":"REFUSED"}' });
+  assert.equal(r.next_step.lines.hi, r.next_step.line);
+  assert.ok(r.next_step.lines.en);
+});
