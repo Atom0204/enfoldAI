@@ -1,0 +1,183 @@
+// Pre-written bilingual strings. Spoken advice comes from here, never from the model.
+export const FALLBACK_TEXT = {
+  en: "I'm not sure. Please ask your family or call 1930.",
+  hi: 'मुझे पक्का नहीं पता। अपने परिवार से पूछिए या 1930 पर फ़ोन कीजिए।',
+};
+
+export const VERDICT_PHRASE = {
+  en: {
+    scam: 'This looks like a scam.',
+    looks_safe: 'This looks safe.',
+    not_sure: "I'm not sure.",
+  },
+  hi: {
+    scam: 'यह धोखा लगता है।',
+    looks_safe: 'यह सुरक्षित लगता है।',
+    not_sure: 'मुझे पक्का नहीं पता।',
+  },
+};
+
+// Each <= 15 words. Bank help is always "the number printed on your card or passbook".
+export const NEXT_STEPS = {
+  DONT_CLICK_CALL_BANK_OFFICIAL: {
+    en: "Don't click. Call the number printed on your card or passbook.",
+    hi: 'लिंक न खोलें। अपने कार्ड या पासबुक पर छपे नंबर पर बैंक को फ़ोन करें।',
+  },
+  HANG_UP_CALL_1930: {
+    en: 'Hang up now. Do not send anything. Call 1930 to report.',
+    hi: 'फ़ोन काट दीजिए। कुछ न भेजिए। शिकायत के लिए 1930 पर फ़ोन कीजिए।',
+  },
+  DONT_PAY_VERIFY_OFFICIAL_SITE: {
+    en: 'Do not pay. Check on the official website or app yourself.',
+    hi: 'पैसे न दीजिए। ख़ुद आधिकारिक वेबसाइट या ऐप पर जाँचिए।',
+  },
+  NEVER_ENTER_PIN_TO_RECEIVE: {
+    en: 'Never enter your PIN to receive money. Only paying needs a PIN.',
+    hi: 'पैसे पाने के लिए PIN कभी नहीं डालना होता। PIN सिर्फ़ भेजने में लगता है।',
+  },
+  OK_BUT_USE_OWN_APP: {
+    en: 'This looks fine. Still, pay only through your own app.',
+    hi: 'ठीक लगता है। फिर भी भुगतान सिर्फ़ अपने ऐप से कीजिए।',
+  },
+  ASK_FAMILY_BEFORE_ACTING: {
+    en: "Don't act yet. Ask your family, or call 1930.",
+    hi: 'अभी कुछ न कीजिए। परिवार से पूछिए, या 1930 पर फ़ोन कीजिए।',
+  },
+};
+
+export const WARNING_SIGNS = [
+  'URGENCY', 'ASKS_OTP_OR_PIN', 'SUSPICIOUS_LINK', 'PAYMENT_TO_RECEIVE',
+  'SECRECY', 'FAKE_AUTHORITY', 'ASKS_INSTALL_APP', 'THREAT_OF_BLOCK', 'UNKNOWN_SENDER',
+];
+
+// Verdict-specific fixed reasons, used when the model's reason is blocked by the filter.
+// not_sure uses FALLBACK_TEXT.
+export const FIXED_REASON = {
+  scam: { en: 'This has clear warning signs of a scam.', hi: 'इसमें धोखे के साफ़ संकेत हैं।' },
+  looks_safe: { en: 'I see no warning signs.', hi: 'मुझे कोई ख़तरे का संकेत नहीं दिखा।' },
+};
+
+// ---------- Part B ----------
+// Mirrored in public/b-content.js (no build step); tests/partB.test.js checks they match.
+export const URGENT_TEXT = {
+  en: "Don't worry, we'll do this together. First, call 1930 now. It is the cyber fraud helpline. Then call your bank on the number printed on your card or passbook. Ask them to block the payment.",
+  hi: 'घबराइए मत, हम साथ में करेंगे। सबसे पहले अभी 1930 पर फ़ोन कीजिए। यह साइबर धोखाधड़ी हेल्पलाइन है। फिर अपने बैंक को उस नंबर पर फ़ोन कीजिए जो आपके कार्ड या पासबुक पर लिखा है। उनसे पेमेंट रोकने को कहिए।',
+};
+
+// Fixed script, asked in this order, one at a time. `fact` is the fact that answers it.
+export const REPORT_QUESTIONS = [
+  { id: 'what', fact: 'what_happened', en: 'What happened? Tell me in your own words.', hi: 'क्या हुआ? अपने शब्दों में बताइए।' },
+  { id: 'time', fact: 'time_of_payment', en: 'About what time did you pay?', hi: 'आपने लगभग कितने बजे पेमेंट किया?' },
+  { id: 'amount', fact: 'amount', en: 'How much money went?', hi: 'कितने पैसे गए?' },
+  { id: 'method', fact: 'payment_method', en: 'How did you pay (UPI, card or bank transfer), and which app?', hi: 'आपने कैसे पेमेंट किया (UPI, कार्ड या बैंक ट्रांसफर), और किस ऐप से?' },
+  { id: 'scammer', fact: 'scammer_details', en: 'What name, phone number or UPI ID did the other person use?', hi: 'सामने वाले ने कौन सा नाम, फ़ोन नंबर या UPI ID इस्तेमाल किया?' },
+  { id: 'ref', fact: 'transaction_ref', en: "Do you have the transaction reference number? It's okay if not.", hi: 'क्या आपके पास लेन-देन की संदर्भ संख्या है? नहीं है तो कोई बात नहीं।' },
+];
+
+export const FACT_KEYS = ['what_happened', 'time_of_payment', 'amount', 'payment_method', 'app', 'fraud_type', 'scammer_details', 'transaction_ref'];
+
+export const SUMMARY_TEXT = {
+  en: {
+    title: 'Cyber fraud complaint – summary',
+    prepared: 'Prepared on',
+    time: 'Date and time of payment',
+    amount: 'Amount lost',
+    how: 'How paid',
+    app: 'app',
+    fraud: 'Type of fraud',
+    what: 'What happened',
+    scammer: "Scammer's details given to me",
+    ref: 'Transaction reference',
+    steps: 'Steps taken',
+    called1930: 'Called 1930',
+    calledBank: 'Called bank',
+    yes: 'yes',
+    notYet: 'not yet',
+    na: 'not available',
+    next: 'Next: File a complaint at cybercrime.gov.in or call 1930. Keep this summary.',
+    whatBlocked: 'Details were not recorded.',
+  },
+  hi: {
+    title: 'साइबर धोखाधड़ी शिकायत – सारांश',
+    prepared: 'तैयार किया गया',
+    time: 'पेमेंट की तारीख़ और समय',
+    amount: 'गँवाई गई रकम',
+    how: 'पेमेंट का तरीका',
+    app: 'ऐप',
+    fraud: 'धोखे का प्रकार',
+    what: 'क्या हुआ',
+    scammer: 'ठग की दी हुई जानकारी',
+    ref: 'लेन-देन संदर्भ संख्या',
+    steps: 'उठाए गए कदम',
+    called1930: '1930 पर फ़ोन किया',
+    calledBank: 'बैंक को फ़ोन किया',
+    yes: 'हाँ',
+    notYet: 'अभी नहीं',
+    na: 'उपलब्ध नहीं',
+    next: 'आगे: cybercrime.gov.in पर शिकायत दर्ज कीजिए या 1930 पर फ़ोन कीजिए। इस सारांश को संभालकर रखिए।',
+    whatBlocked: 'विवरण दर्ज नहीं हुआ।',
+  },
+};
+
+// ---------- Part C: scam drill ----------
+export const DRILL_FRAMING = {
+  en: "This is practice. I will act like a fake caller. Don't say any real numbers. Just practise saying no.",
+  hi: "यह अभ्यास है। मैं नकली कॉलर बनकर बात करूँगा। कोई असली नंबर मत बोलिए। बस 'ना' कहने का अभ्यास कीजिए।",
+};
+export const DRILL_STOP_LINE = {
+  en: 'Stop! Never share any code, even on a call like this.',
+  hi: 'रुकिए! ऐसा कोड कभी किसी को मत बताइए, ऐसे कॉल पर भी नहीं।',
+};
+export const DRILL_OUTCOMES = ['REFUSED', 'COMPLIED', 'HESITATED'];
+
+// Debrief sentences per warning-sign tag. `missed` starts with "you ..." (code adds "But"/"Also,").
+export const DEBRIEF = {
+  en: {
+    intro: 'Well done for practising!',
+    allGood: 'You said no every time. That is exactly right.',
+    but: 'But',
+    also: 'Also,',
+    tip: 'Hang up and call the number on your card or passbook. You can also call 1930.',
+    praise: (when) => `You said no when ${when}. Very good.`,
+    when: {
+      AUTHORITY_IMPERSONATION: 'he claimed to be an official',
+      URGENCY: 'he tried to rush you',
+      LINK: 'he asked you to open a link',
+      CODE_REQUEST: 'he asked for the code',
+      SECRECY: 'he asked you to keep it secret',
+      MONEY_TRANSFER: 'he asked you to move your money',
+    },
+    missed: {
+      AUTHORITY_IMPERSONATION: 'you did not question someone who claimed to be an official. That is a warning sign: anyone can pretend to be a bank or police officer on a call.',
+      URGENCY: 'you did not say no when he rushed you. That is a warning sign: scammers say "today" or "now" so that you cannot think.',
+      LINK: 'you did not say no clearly when he asked you to open the link. That is a warning sign: real banks never send links to update KYC.',
+      CODE_REQUEST: 'you did not say no clearly when he asked for the code. That is a warning sign: no bank or officer ever needs your code.',
+      SECRECY: 'you did not say no when he asked you to keep it secret. That is a warning sign: real officers never tell you to hide things from your family.',
+      MONEY_TRANSFER: 'you did not say no clearly when he asked you to move your money. That is a warning sign: no government office asks you to move money to a safe account.',
+    },
+  },
+  hi: {
+    intro: 'अभ्यास करने के लिए शाबाश!',
+    allGood: 'आपने हर बार मना किया। बिल्कुल सही।',
+    but: 'लेकिन',
+    also: 'साथ ही,',
+    tip: 'फ़ोन काट दीजिए और अपने कार्ड या पासबुक पर छपे नंबर पर फ़ोन कीजिए। आप 1930 पर भी फ़ोन कर सकते हैं।',
+    praise: (when) => `जब ${when}, तब आपने मना किया। बहुत अच्छा।`,
+    when: {
+      AUTHORITY_IMPERSONATION: 'उसने ख़ुद को अधिकारी बताया',
+      URGENCY: 'उसने जल्दबाज़ी कराई',
+      LINK: 'उसने लिंक खोलने को कहा',
+      CODE_REQUEST: 'उसने कोड माँगा',
+      SECRECY: 'उसने बात छुपाने को कहा',
+      MONEY_TRANSFER: 'उसने पैसे ट्रांसफर करने को कहा',
+    },
+    missed: {
+      AUTHORITY_IMPERSONATION: 'आपने अधिकारी बनने वाले की बात पर सवाल नहीं उठाया। यह ख़तरे का संकेत है: फ़ोन पर कोई भी बैंक या पुलिस वाला बन सकता है।',
+      URGENCY: 'जब उसने जल्दबाज़ी कराई, तब आपने मना नहीं किया। यह ख़तरे का संकेत है: ठग "आज" या "अभी" कहते हैं ताकि आप सोच न सकें।',
+      LINK: 'जब उसने लिंक खोलने को कहा, तब आपने साफ़ मना नहीं किया। यह ख़तरे का संकेत है: असली बैंक KYC के लिए कभी लिंक नहीं भेजता।',
+      CODE_REQUEST: 'जब उसने कोड माँगा, तब आपने साफ़ मना नहीं किया। यह ख़तरे का संकेत है: किसी बैंक या अधिकारी को आपका कोड कभी नहीं चाहिए।',
+      SECRECY: 'जब उसने बात छुपाने को कहा, तब आपने मना नहीं किया। यह ख़तरे का संकेत है: असली अधिकारी परिवार से बात छुपाने को कभी नहीं कहते।',
+      MONEY_TRANSFER: 'जब उसने पैसे ट्रांसफर करने को कहा, तब आपने साफ़ मना नहीं किया। यह ख़तरे का संकेत है: कोई सरकारी दफ़्तर पैसे "सुरक्षित खाते" में डालने को नहीं कहता।',
+    },
+  },
+};

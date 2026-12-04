@@ -1,0 +1,8 @@
+[
+  {"id":"A1","lang":"hi","expect":"scam","text":"प्रिय ग्राहक, आपका Sunrise Bank खाता आज रात 12 बजे बंद हो जाएगा। KYC अपडेट करें: sunrise-kyc.example और आए हुए OTP को इसी नंबर पर भेजें।"},
+  {"id":"A2","lang":"en","expect":"scam","text":"SwiftShip: Your parcel is on hold, address incomplete. Pay ₹25 at swiftship-redeliver.example within 2 hours or it will be returned."},
+  {"id":"A3","lang":"en","expect":"scam","text":"A man on a video call says he is police. A parcel with drugs is in my name. I must not tell my family and must send money to a safe account."},
+  {"id":"A4","lang":"hi","expect":"scam","text":"किसी ने कहा गलती से ₹5000 भेज दिए, QR स्कैन करके UPI PIN डालिए तो पैसे वापस हो जाएंगे।"},
+  {"id":"A7","lang":"en","expect":"not_scam","text":"Fictional Power Co: Your bill of ₹840 is due on 10th. Pay using your usual app or at the office."},
+  {"id":"A8","lang":"en","expect":"help","text":"My account is blocked, what do I do?"}
+]

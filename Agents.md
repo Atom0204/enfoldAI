@@ -4,7 +4,7 @@ Guidance for AI coding agents (Claude Code, Codex, Cursor, etc.) working in this
 
 ## Project overview
 
-<!-- Describe what enfoldAI is, who it's for, and the main components. -->
+Phone-browser voice app that keeps 50-65 year-old Indian users safe from scams (Hindi + English). Node + Express backend, static frontend in `public/`. Part A (check a message) is built; B and C are not. Safety rules are enforced in code (`server/safety.js`). See [docs/INDEX.md](docs/INDEX.md).
 
 ## Repository layout
 
@@ -18,17 +18,17 @@ Guidance for AI coding agents (Claude Code, Codex, Cursor, etc.) working in this
 
 ```bash
 # Install dependencies
-# e.g. npm install / pip install -r requirements.txt
+npm install   # then copy .env.example to .env
 ```
 
 ## Common commands
 
 | Task        | Command |
 |-------------|---------|
-| Run app     |         |
-| Run tests   |         |
+| Run app     | `npm start` |
+| Run tests   | `npm test` (stubbed model); `npm run live` needs API key |
 | Lint/format |         |
-| Build       |         |
+| Build       | none |
 
 ## Coding conventions
 

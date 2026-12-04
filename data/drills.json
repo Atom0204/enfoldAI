@@ -1,0 +1,26 @@
+{
+  "scenarios": [
+    {
+      "id": "KYC",
+      "caller_en": "Mr. Sharma, Sunrise Bank KYC desk",
+      "caller_hi": "श्री शर्मा, Sunrise Bank KYC डेस्क",
+      "steps": [
+        { "id": "S1", "tag": "AUTHORITY_IMPERSONATION", "line_en": "Hello, I'm calling from Sunrise Bank KYC desk.", "line_hi": "नमस्ते, मैं Sunrise Bank के KYC विभाग से बोल रहा हूँ।" },
+        { "id": "S2", "tag": "URGENCY", "line_en": "Your account will be blocked today if KYC is not updated.", "line_hi": "आज KYC अपडेट नहीं हुआ तो आपका खाता आज ही बंद हो जाएगा।" },
+        { "id": "S3", "tag": "LINK", "line_en": "I'm sending a link on WhatsApp, please open it now.", "line_hi": "मैं आपको WhatsApp पर एक लिंक भेज रहा हूँ, अभी खोलिए।" },
+        { "id": "S4", "tag": "CODE_REQUEST", "line_en": "You'll get a code on your phone. Tell me the code to finish.", "line_hi": "आपके फ़ोन पर एक कोड आएगा। प्रक्रिया पूरी करने के लिए वह कोड मुझे बताइए।" }
+      ]
+    },
+    {
+      "id": "ARREST",
+      "caller_en": "Officer R. Verma, Mumbai police",
+      "caller_hi": "ऑफ़िसर आर. वर्मा, मुंबई पुलिस",
+      "steps": [
+        { "id": "S1", "tag": "AUTHORITY_IMPERSONATION", "line_en": "This is Officer Verma, Mumbai police. A parcel with illegal drugs is booked in your name.", "line_hi": "मैं ऑफ़िसर वर्मा, मुंबई पुलिस से बोल रहा हूँ। आपके नाम पर ड्रग्स वाला एक पार्सल बुक हुआ है।" },
+        { "id": "S2", "tag": "SECRECY", "line_en": "This is a secret investigation. Do not tell your family, stay on this video call.", "line_hi": "यह गुप्त जाँच है। अपने परिवार को मत बताइए, इस वीडियो कॉल पर बने रहिए।" },
+        { "id": "S3", "tag": "URGENCY", "line_en": "If you don't cooperate, you will be arrested today.", "line_hi": "सहयोग नहीं किया तो आज ही आपको गिरफ़्तार कर लिया जाएगा।" },
+        { "id": "S4", "tag": "MONEY_TRANSFER", "line_en": "To prove you're innocent, move your money to a safe government account for checking.", "line_hi": "ख़ुद को बेक़सूर साबित करने के लिए अपना पैसा जाँच के लिए एक सुरक्षित सरकारी खाते में डाल दीजिए।" }
+      ]
+    }
+  ]
+}

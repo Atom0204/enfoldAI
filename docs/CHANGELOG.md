@@ -1,0 +1,16 @@
+# Changelog
+
+## 2026-12-04
+- Stage 1: scaffold (Express + static frontend), `server/safety.js`, `server/content.js`, `server/llm.js`, Part A (`server/partA.js`, `/api/check`), frontend home + Part A screen, `scripts/live-check.js`, `data/samples.json`, tests, docs.
+- `/api/report` and `/api/drill` return 501 (not built).
+
+## 2026-12-04 (stage 2)
+- Safety filter: block only when a banned term is the object of a request verb; negation must directly precede the verb; descriptions ("asks for your OTP") allowed. UPI/email handles with @ no longer stripped as URLs. Devanagari digits handled.
+- Part A: blocked reason now becomes a verdict-specific fixed reason (scam / looks_safe); not_sure keeps the fallback.
+- `llm.js`: `buildParams`; no betas/fallbacks for `claude-haiku*` (superseded by the Gemini switch below).
+- Part B: `server/partB.js`, `POST /api/report`, `public/b-content.js` (mirror of urgent text and questions), urgent / question / summary screens, `live-check` case B2.
+
+## 2026-12-04 (Gemini switch)
+- Model layer moved from Anthropic to Google Gemini at the user's request: `@anthropic-ai/sdk` removed, `@google/genai` added. Only `server/llm.js` changed (same `callModel` contract); FAST_MODE, betas and fallbacks removed.
+- Blocked prompts / non-STOP finish / empty text return '' so callers use the safe not_sure reply. 20 s timeout. `.env.example`: `GEMINI_API_KEY`, `MODEL`.
+- `tests/llm.test.js` rewritten with an injected fake client; schema keyword test added. `live-check` prints model id and latency.

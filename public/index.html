@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scam Saathi</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1 id="title">Scam Saathi</h1>
+    <div class="lang" role="group" aria-label="Language">
+      <button id="lang-hi" data-lang="hi">हिन्दी</button>
+      <button id="lang-en" data-lang="en">English</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="home">
+      <button class="big" id="go-check"><span class="ico">🔍</span> <span data-t="check"></span></button>
+      <button class="big" id="go-report"><span class="ico">🆘</span> <span data-t="report"></span></button>
+      <button class="big" id="go-drill"><span class="ico">🎭</span> <span data-t="drill"></span></button>
+      <p id="soon" class="notice" hidden></p>
+      <a class="big alt" id="call1930" href="tel:1930" hidden></a>
+    </section>
+
+    <section id="urgent" hidden>
+      <button class="link" id="urgent-back" data-t="back"></button>
+      <p id="urgent-text" class="spoken"></p>
+      <a class="big go" id="urgent-call" href="tel:1930"></a>
+      <button class="big alt" id="urgent-next"></button>
+      <button class="big alt" id="urgent-repeat"></button>
+    </section>
+
+    <section id="summary" hidden>
+      <pre id="summary-text" class="summary"></pre>
+      <button class="big alt" id="read-summary"></button>
+      <button class="big go" id="share-summary"></button>
+      <p id="share-note" class="notice" hidden></p>
+      <button class="big alt" id="summary-home"></button>
+    </section>
+
+    <section id="check" hidden>
+      <button class="link" id="back" data-t="back"></button>
+      <h2 id="prompt"></h2>
+
+      <button class="big mic" id="mic"><span class="ico">🎤</span> <span id="mic-label"></span></button>
+      <p id="listening" class="notice" hidden></p>
+
+      <div id="heard-box" hidden>
+        <p class="heard" id="heard"></p>
+        <button class="big go" id="send"></button>
+        <button class="big alt" id="again"></button>
+      </div>
+
+      <button class="link" id="type-instead" data-t="typeInstead"></button>
+      <div id="type-box" hidden>
+        <textarea id="typed" rows="5" maxlength="2000"></textarea>
+        <button class="big go" id="send-typed"></button>
+      </div>
+
+      <p id="working" class="notice" hidden></p>
+
+      <div id="error" class="error" role="alert" hidden>
+        <p id="error-text"></p>
+        <button class="big alt" id="error-btn"></button>
+      </div>
+
+      <div id="result" hidden>
+        <p id="verdict" class="verdict"></p>
+        <p id="spoken" class="spoken"></p>
+        <button class="big alt" id="repeat"></button>
+      </div>
+
+      <p id="novoice" class="notice" hidden></p>
+    </section>
+  </main>
+  <script src="b-content.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
