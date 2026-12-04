@@ -58,3 +58,9 @@
 
 ## 2026-12-04 (hosted link)
 - Docs: live app link https://enfoldai-ywpe.onrender.com in README (top, phone testing, text API examples, status), STATUS, decisions. README Part B feature line now describes the situation-based questions; test count 127.
+
+## 2026-12-04 (evidence for evaluators)
+- New `docs/TEST_RESULTS.md`: real `npm test` (127/127) and `npm run live` results with timings and sample answers.
+- README: "Requirements and evidence" table and a safety filter examples table (each example run through the real `filterText`).
+- `docs/REQUIREMENTS_TRACEABILITY.md`: stale "NOT yet run" rows replaced with the 2026-12-04 live results and what was hand-tested on a phone.
+- `Agents.md` (agent instructions) removed from the repo and gitignored; kept locally.

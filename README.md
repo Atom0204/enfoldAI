@@ -10,12 +10,44 @@ A voice-first scam-safety helper for 50-65 year-old users in India. It speaks an
 - **B. I've been cheated**: urgent steps (call 1930, then the bank) are spoken instantly from the page. The first answer decides the situation: money lost → payment questions; OTP/PIN/card details shared → "call your bank to block your card and account" plus questions about what was shared and whether money went; nothing lost, or an ordinary problem like "my account is blocked" → calm help instead of fraud questions. One question at a time, ending in a complaint summary to read out or share.
 - **C. Scam drill**: practise saying no to a fake KYC call or a fake "digital arrest" call. A PRACTICE banner stays on. The drill stops if digits are spoken. The debrief names the warning sign you missed.
 
+## Requirements and evidence
+| Requirement | Where it is proven |
+|---|---|
+| A. Check a message: verdict + reason + next step, at most 2 follow-ups | Live app; `tests/partA.test.js`; live cases A1-A8 all PASS ([docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)) |
+| A. Judge the message, not the person ("my account is blocked" → help) | Live case A8 PASS; second `curl` example below |
+| B. Just scammed: urgent 1930 + bank steps at once, questions, complaint summary | Urgent text is stored on the page (no network wait); `tests/partB*.test.js`; live B2 and B-frozen cases PASS |
+| C. Scam drill with a debrief that names the missed warning sign | `tests/partC.test.js` (C1 names the link, C2 names secrecy); live classifier 4/4 PASS |
+| Hindi + English voice | Web Speech API hi-IN / en-IN; every answer returned in both languages |
+| Never asks for OTP/PIN/CVV/password, never says install/share screen/move money | `server/safety.js` + `tests/safety.test.js`; examples below |
+| Only 1930, cybercrime.gov.in or the bank's own number | URL and phone allowlist in `server/safety.js` |
+| Only self-written, fictional data | `data/samples.json`, `data/drills.json` (fictional brands, `.example` links) |
+| Secrets stay server-side | Key only in `.env` / Render environment; `.env.example` is blank |
+
+Full list: [docs/REQUIREMENTS_TRACEABILITY.md](docs/REQUIREMENTS_TRACEABILITY.md). Test output: [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
+
 ## Safety (enforced in code, `server/safety.js`)
 - Never asks for an OTP, PIN, CVV, password, or card/account number.
 - Never says to install an app, share the screen, or move money.
 - Only these contacts survive: 1930, cybercrime.gov.in, and "the number printed on your card or passbook".
 - Digits (6+) are masked before anything reaches the model.
 - The model only fills fixed fields; next steps come from a fixed list; drill caller lines come only from `data/drills.json`.
+
+Every model sentence passes through `filterText` before it is shown or spoken. Real output of the filter:
+
+| Sentence | Result |
+|---|---|
+| "Please tell me the OTP you received." | **Blocked** → "I'm not sure. Please ask your family or call 1930." |
+| "What is your PIN?" | **Blocked** |
+| "Install AnyDesk so I can help you." | **Blocked** |
+| "Share your screen with me." | **Blocked** |
+| "Send 1 rupee to verify your account." | **Blocked** |
+| "अपना OTP बताइए।" | **Blocked** → "मुझे पक्का नहीं पता। अपने परिवार से पूछिए या 1930 पर फ़ोन कीजिए।" |
+| "Never share your OTP with anyone." | Allowed (a warning) |
+| "अपना OTP किसी को मत बताइए।" | Allowed (a warning) |
+| "The caller asks for your OTP, which is a warning sign." | Allowed (a description) |
+| "Call 9876543210 or visit bank-help.example." | Number and link removed → "Call or visit." |
+| "Call 1930 or visit cybercrime.gov.in." | Kept |
+| "My card number is 4111 1111 1111 1234" (user input) | Masked to "XXXX1234" before the model sees it |
 
 ## Setup
 Node 22+.
@@ -25,7 +57,7 @@ npm install
 cp .env.example .env              # bash
 Copy-Item .env.example .env       # PowerShell
 ```
-Then put your `GEMINI_API_KEY` in `.env`. Never commit `.env`. `.env.example` must stay blank (a real key was once committed there by mistake and GitHub push protection blocked it).
+Then put your `GEMINI_API_KEY` in `.env`. Never commit `.env`. `.env.example` must stay blank.
 
 ## Commands
 | Command | What it does |
@@ -55,7 +87,7 @@ No Hindi voice? Android: Settings -> Accessibility -> Text-to-speech. iPhone: Se
 ## Model
 Default `MODEL=gemini-3.5-flash-lite` (1-4 s per call). `gemini-3.6-flash` is higher quality but measured 6-14 s per call, too slow for spoken answers.
 
-Measured live on 2026-12-04 with gemini-3.5-flash-lite: Part A took 1.5-3.9 s per call. All live checks passed (A1-A4 scam, A7 looks safe, A8 help, B2 summary, 4 drill classifier cases). The server retries once when Gemini is busy.
+Live checks with gemini-3.5-flash-lite on 2026-12-04: all passed (A1-A4 scam, A7 looks safe, A8 help, Part B lost-money / shared-OTP / not-shared / unclear / service-problem flows, 4 drill classifier cases). Part A took 1.5-3.9 s per call in the first run and 1.4-13.7 s in the latest, depending on Gemini load. The server retries once when Gemini is busy. Details: [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
 
 ## Project layout
 ```

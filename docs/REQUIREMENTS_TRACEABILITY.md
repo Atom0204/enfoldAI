@@ -1,5 +1,7 @@
 # Requirements traceability
 
+Live app: https://enfoldai-ywpe.onrender.com. Full test output: [TEST_RESULTS.md](TEST_RESULTS.md).
+
 | Part | Feature | Evidence |
 |---|---|---|
 | Safety | Banned request terms blocked unless negated (EN+HI) | tests/safety.test.js: "blocks requests for OTP", "allows negated OTP warning", Hindi cases, "blocks app install", "blocks sending money", "blocks screen share" |
@@ -13,8 +15,8 @@
 | A | Banned text in model output replaced | "banned request in reason, help or question..." |
 | A | Next step only from fixed map | "next_step always comes from the fixed map" |
 | A | API validation, errors, static files | tests/api.test.js |
-| A | Live behaviour A1-A8 | `npm run live` (NOT yet run; needs API key) |
-| A | Frontend voice, errors, 50+ UX | Manual on phone: NOT yet verified |
+| A | Live behaviour A1-A8 | `npm run live` 2026-12-04: A1, A2, A3, A4, A7, A8 PASS (see docs/TEST_RESULTS.md) |
+| A | Frontend voice, errors, 50+ UX | Hand-tested on iPhone (Chrome) and laptop; issues found there were fixed (stages 6-8, 11). Second-tap mic fix not yet re-checked on the iPhone |
 | A | Descriptions allowed, requests blocked, negation only when it governs the verb | safety.test.js: "descriptions of a request are allowed", "requests are blocked even with a negation elsewhere", Hindi compound verbs, "negation must directly precede the verb" |
 | A | Blocked reason keeps verdict-consistent text | partA.test.js: "blocked reason + scam verdict -> fixed scam reason..." |
 | Model | Gemini request shape, role mapping, blocked/empty -> '', schema keywords | tests/llm.test.js |
@@ -23,15 +25,15 @@
 | B | Digits masked before the model | "card number never reaches the model unmasked" |
 | B | Template summary, sanitised; what_happened filtered | "summary: only fixed-template content...", "what_happened asking for an OTP...", "B2 fake courier..." |
 | B | /api/report validation | api.test.js: "POST /api/report validates input..." |
-| B | Live B2 | `npm run live` (NOT yet run) |
-| B | Phone: speaks on tap, Call 1930, share/copy | Manual on phone: NOT yet verified |
+| B | Live B2 | `npm run live` 2026-12-04: PASS (docs/TEST_RESULTS.md) |
+| B | Phone: speaks on tap, Call 1930, share/copy | Urgent text and questions hand-tested on iPhone; Call 1930 and share not yet confirmed on a phone |
 | Safety | Hindi question forms and "code" as secrets blocked; warnings allowed | safety.test.js: "Hindi question forms...", "code as a secret...", "unrelated helpful lines stay allowed" |
 | C | Caller lines only from the script; model cannot inject | partC.test.js: "every spoken caller line exists in data/drills.json..." |
 | C | Digits / spoken digits stop instantly, no model call | "C3 digits..." |
 | C | Debrief in code: names missed tag, praises refusals, <= 3 points, praise only when all refused | "C1", "C2", "C4", "debrief has at most 3 missed points" |
 | C | Classifier mapping; unparseable -> HESITATED | "C5 classifier...", "unparseable, invalid or blocked model output -> HESITATED" |
 | C | API validation and flow | api.test.js: "POST /api/drill starts, validates and plays a turn" |
-| C | Live classifier cases | `npm run live` (NOT yet run) |
+| C | Live classifier cases | `npm run live` 2026-12-04: 4 of 4 PASS (one after a Gemini 503 retry) |
 | C | Banner, caller pitch, TTS on phone | Browser smoke test with stub server (typed input); voice NOT verified |
 | Model | One retry on 503/429, then rethrow; others not retried | llm.test.js: "one retry on 503...", "two 503s...", "other errors are not retried" |
 | B | Q4 asked if method OR app missing; minutes_ago absolute time; first-person prompt | partB.test.js: "Q4 is asked when EITHER...", "minutes_ago is rendered...", "extraction prompt asks for first person..." |
