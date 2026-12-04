@@ -23,6 +23,12 @@
 - The model only classifies replies (REFUSED / COMPLIED / HESITATED); unparseable or blocked output is HESITATED. The debrief is built in code from per-tag sentences (<= 3 missed points).
 - Stateless drill API: the client sends earlier outcomes back each turn.
 
+## Decisions (2026-12-04, stage 4, source: first live Gemini run)
+- Default model is `gemini-3.5-flash-lite`. Measured: gemini-3.6-flash took 6-14 s per Part A call (too slow for the 20 s spoken budget); flash-lite took 1.5-4 s with the same correct verdicts. `gemini-3.6-flash` stays as the commented higher-quality, slower option.
+- llm.js retries once (after ~600 ms, inside the 20 s backstop) on HTTP 503/429 or UNAVAILABLE/RESOURCE_EXHAUSTED.
+- Part B: Q4 (method + app) is asked when EITHER is missing; a relative time ("ten minutes ago") is stored as `minutes_ago` and rendered as an absolute IST time from the server clock; `what_happened` is written in first person.
+- Filter: "<someone> ... you to <verb>" and pressure/urge/push words count as descriptions (not requests) unless the speaker is "I/we".
+
 ## Implementation choices (not in the plan; review)
 - Question text from the model is also run through the filter; a blocked question becomes the not_sure fallback.
 - `start`/`live` use `--env-file-if-exists=.env` so a missing `.env` does not crash.

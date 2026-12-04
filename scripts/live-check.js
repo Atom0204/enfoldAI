@@ -11,7 +11,7 @@ if (!process.env.GEMINI_API_KEY) {
 }
 const samples = JSON.parse(fs.readFileSync(new URL('../data/samples.json', import.meta.url), 'utf8'));
 let failed = 0;
-const MODEL = process.env.MODEL || 'gemini-3.6-flash';
+const MODEL = process.env.MODEL || 'gemini-3.5-flash-lite';
 console.log(`model: ${MODEL}`);
 
 // ---- Part A ----
@@ -40,12 +40,15 @@ for (const s of samples) {
 
 // ---- Part B: B2 fake courier (answers are given in order to whichever questions are asked) ----
 {
-  const answers = [
-    "I paid 2000 rupees to a courier man on UPI ten minutes ago, now I think it's fake",
-    'PhonePe',
-    'swiftship.help@exampleupi',
-    'no',
-  ];
+  // Answers are chosen by the question the server asks (by id), not by order.
+  const answerFor = {
+    what: "I paid 2000 rupees to a courier man on UPI ten minutes ago, now I think it's fake",
+    time: 'ten minutes ago',
+    amount: '2000',
+    method: 'UPI on PhonePe',
+    scammer: 'swiftship.help@exampleupi',
+    ref: 'no',
+  };
   const start = Date.now();
   let facts = {};
   let qid = REPORT_QUESTIONS[0].id;
@@ -53,7 +56,7 @@ for (const s of samples) {
   let summary = null;
   try {
     while (qid) {
-      const answer = answers[asked] ?? 'no';
+      const answer = answerFor[qid] ?? 'no';
       console.log(`B2 Q(${qid}) A: ${answer}`);
       const r = await handleReport({ lang: 'en', facts, answer, question_id: qid, steps: { called1930: true, calledBank: false } });
       facts = r.facts;

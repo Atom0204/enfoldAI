@@ -1,11 +1,15 @@
 import { GoogleGenAI } from '@google/genai';
 
-const DEFAULT_MODEL = 'gemini-3.6-flash';
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite'; // ~2-3 s per call; gemini-3.6-flash measured 6-14 s
 const TIMEOUT_MS = 20_000;
 
 let client;
+let retryDelayMs = 600;
 /** Tests inject a fake client with the same `models.generateContent` shape. */
 export function _setClient(c) { client = c; }
+export function _setRetryDelay(ms) { retryDelayMs = ms; }
+
+const isBusy = (e) => e?.status === 503 || e?.status === 429 || /UNAVAILABLE|RESOURCE_EXHAUSTED/i.test(e?.message ?? '');
 
 const toParts = (content) => {
   if (typeof content === 'string') return [{ text: content }];
@@ -54,10 +58,17 @@ export async function callModel({ system, messages, schema }) {
     }, TIMEOUT_MS);
   });
   try {
-    const response = await Promise.race([
-      client.models.generateContent(buildRequest({ system, messages, schema }, process.env, controller.signal)),
-      timeout,
-    ]);
+    const generate = async () => {
+      const request = buildRequest({ system, messages, schema }, process.env, controller.signal);
+      try {
+        return await client.models.generateContent(request);
+      } catch (e) {
+        if (!isBusy(e)) throw e;
+        await new Promise((r) => setTimeout(r, retryDelayMs)); // one retry on 503/429, inside the 20 s backstop
+        return client.models.generateContent(request);
+      }
+    };
+    const response = await Promise.race([generate(), timeout]);
     if (response.promptFeedback?.blockReason) return '';
     const finish = response.candidates?.[0]?.finishReason;
     if (finish !== undefined && finish !== 'STOP') return '';

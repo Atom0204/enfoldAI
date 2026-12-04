@@ -20,3 +20,6 @@ npm run live             # optional: runs sample cases against the real model (n
 Alternative: Render free tier (build `npm install`, start `npm start`, set `GEMINI_API_KEY` as an environment variable; it sleeps after 15 minutes idle and takes 30-60 s to wake).
 
 Voice input uses Chrome's speech recognition (needs internet). iPhone Safari support is unreliable; the app falls back to typing.
+
+## Model
+Default `MODEL=gemini-3.5-flash-lite` (1-4 s per call). `gemini-3.6-flash` is higher quality but measured 6-14 s per call, too slow for spoken answers. Set `GEMINI_API_KEY` and optionally `MODEL` in `.env`.

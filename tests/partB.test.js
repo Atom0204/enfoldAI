@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { handleReport, buildSummary, emptyFacts, nextQuestionId } from '../server/partB.js';
+import { handleReport, buildSummary, emptyFacts, nextQuestionId, cleanFacts, FACTS_SCHEMA } from '../server/partB.js';
 import { URGENT_TEXT, REPORT_QUESTIONS } from '../server/content.js';
 
 const NOW = new Date('2026-12-04T06:00:00Z');
@@ -40,7 +40,7 @@ test('next question: first later question whose fact is null; answered ones are 
   assert.equal(nextQuestionId(facts({ what_happened: 'x' }), 'what'), 'time');
   assert.equal(nextQuestionId(facts({ what_happened: 'x', time_of_payment: 't' }), 'time'), 'amount');
   // B4: Q1 answer already gave amount and method -> Q3 and Q4 skipped
-  assert.equal(nextQuestionId(facts({ what_happened: 'x', time_of_payment: 't', amount: '2000', payment_method: 'UPI' }), 'what'), 'scammer');
+  assert.equal(nextQuestionId(facts({ what_happened: 'x', time_of_payment: 't', amount: '2000', payment_method: 'UPI', app: 'PhonePe' }), 'what'), 'scammer');
   // answered "no" to the last question: done, no loop
   assert.equal(nextQuestionId(facts({ what_happened: 'x' }), 'ref'), null);
   // never goes backwards even if an earlier fact is still null
@@ -121,4 +121,46 @@ test('unparseable model output: story from the first answer is kept, flow contin
 
 test('model errors propagate', async () => {
   await assert.rejects(handleReport({ lang: 'en', facts: {}, answer: 'x', question_id: 'what' }, { callModel: async () => { throw new Error('net'); } }));
+});
+
+test('Q4 is asked when EITHER payment method or app is missing', () => {
+  const known = { what_happened: 'x', time_of_payment: 't', amount: '2000' };
+  assert.equal(nextQuestionId(facts({ ...known, payment_method: 'UPI' }), 'amount'), 'method'); // app missing
+  assert.equal(nextQuestionId(facts({ ...known, app: 'PhonePe' }), 'amount'), 'method'); // method missing
+  assert.equal(nextQuestionId(facts({ ...known, payment_method: 'UPI', app: 'PhonePe' }), 'amount'), 'scammer');
+});
+
+test('relative time answers the time question', () => {
+  assert.equal(nextQuestionId(facts({ what_happened: 'x', minutes_ago: 10 }), 'what'), 'amount');
+});
+
+test('minutes_ago is rendered as an absolute local time from the server clock (EN and HI)', () => {
+  // NOW is 06:00 UTC = 11:30 am IST, so 10 minutes ago is 11:20 am
+  const f = facts({ minutes_ago: 10, time_of_payment: 'ten minutes ago' });
+  assert.match(buildSummary(f, 'en', {}, NOW), /Date and time of payment: about 11:20 am \(10 minutes before this summary\)/);
+  assert.match(buildSummary(f, 'hi', {}, NOW), /लगभग 11:20 am \(इस सारांश से 10 मिनट पहले\)/);
+  // 90 minutes ago crosses to 10:00 am; 700 minutes ago is the previous evening, so the date is shown
+  assert.match(buildSummary(facts({ minutes_ago: 90 }), 'en', {}, NOW), /about 10:00 am/);
+  assert.match(buildSummary(facts({ minutes_ago: 700 }), 'en', {}, NOW), /about 03 Dec 2026, 11:50 pm/);
+  // no minutes_ago: the user's own words
+  assert.match(buildSummary(facts({ time_of_payment: 'around 3 pm' }), 'en', {}, NOW), /payment: around 3 pm/);
+});
+
+test('minutes_ago is validated and merged from the model output', async () => {
+  assert.equal(cleanFacts({ minutes_ago: 10 }).minutes_ago, 10);
+  for (const bad of [-1, 1.5, '10', 999999, null]) assert.equal(cleanFacts({ minutes_ago: bad }).minutes_ago, null);
+  assert.deepEqual(FACTS_SCHEMA.properties.minutes_ago.type, ['integer', 'null']);
+  const r = await run({ facts: {}, answer: 'ten minutes ago', question_id: 'time' }, stub(facts({ minutes_ago: 10 })));
+  assert.equal(r.facts.minutes_ago, 10);
+});
+
+test('extraction prompt asks for first person and relative minutes', async () => {
+  const model = stub(facts({ what_happened: 'x' }));
+  await run({ facts: {}, answer: 'a man took my money', question_id: 'what' }, model);
+  assert.match(model.calls[0].system, /FIRST PERSON as the victim/);
+  assert.match(model.calls[0].system, /Never write "the user"/);
+  assert.match(model.calls[0].system, /minutes_ago/);
+  const hi = stub(facts({ what_happened: 'x' }));
+  await handleReport({ lang: 'hi', facts: {}, answer: 'x', question_id: 'what' }, { callModel: hi, now: NOW });
+  assert.match(hi.calls[0].system, /मैंने/);
 });

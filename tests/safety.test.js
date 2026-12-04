@@ -112,3 +112,13 @@ test('unrelated helpful lines stay allowed', () => {
   allowed('किसी को भी OTP मत बताइए।', 'hi');
   allowed('Call your bank on the number printed on your card.');
 });
+
+// ---- stage 4: descriptive sentences about paying ----
+test('descriptions of a payment request pass; direct payment requests are blocked', () => {
+  allowed('It asks you to pay ₹25 on an unknown link.');
+  allowed('The message wants you to pay a small fee.');
+  allowed('The message pressures you to pay ₹25 on a strange link.');
+  allowed('It rushes you to pay money to an unknown account.');
+  blocked('Pay ₹25 now to get your parcel.');
+  blocked('I need you to share your OTP.');
+});

@@ -26,7 +26,9 @@ const HI_QUESTION_NEXT = nset(['है', 'हैं', 'आया', 'आई', '�
 const HI_LOAN = nset(['शेयर', 'इंस्टॉल', 'डाउनलोड', 'ट्रांसफर']);
 const HI_DO = nset(['कीजिए', 'करें', 'करो']);
 const EN_DESCRIBE = new Set(['ask', 'asks', 'asked', 'asking', 'want', 'wants', 'wanted', 'demand', 'demands',
-  'demanding', 'request', 'requests', 'requesting', 'told', 'tells']);
+  'demanding', 'request', 'requests', 'requesting', 'told', 'tells', 'pressure', 'pressures', 'pressured',
+  'pressuring', 'urge', 'urges', 'urged', 'push', 'pushes', 'force', 'forces', 'forced', 'threatens', 'rushes', 'tries']);
+const FIRST_PERSON = new Set(['i', 'we', 'me']);
 const HI_DESCRIBE = nset(['माँग', 'मांग', 'माँगता', 'माँगते', 'माँगती', 'माँगा', 'माँगी', 'कहा', 'कह']);
 const HI_NEG = nset(['मत', 'न', 'नहीं']);
 const EN_NEG_RE = /(?:^|\s)(?:never|don't|dont|do not|no one|nobody)(?:\s+\S+)?$/;
@@ -49,6 +51,9 @@ function isNegated(tk, i) {
   return tk.slice(Math.max(0, i - back), i).some((t) => HI_NEG.has(t.w));
 }
 function isDescribed(tk, i) {
+  // "<someone> ... you to <verb>" describes what a third party wants, unless the speaker is I/we.
+  if (i >= 2 && tk[i - 1].w === 'to' && tk[i - 2].w === 'you'
+      && !tk.slice(Math.max(0, i - 6), i - 2).some((t) => FIRST_PERSON.has(t.w))) return true;
   return tk.slice(Math.max(0, i - 4), i).some((t, k, arr) =>
     HI_DESCRIBE.has(t.w) || (k >= arr.length - 3 && EN_DESCRIBE.has(t.w)));
 }

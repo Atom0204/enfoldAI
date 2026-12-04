@@ -18,3 +18,9 @@
 ## 2026-12-04 (stage 3)
 - Safety filter: Hindi question forms ("<term> क्या है", बोलिए, लिखिए, पढ़कर सुनाइए) count as requests; "code"/कोड added as banned terms (same request-verb logic).
 - Part C: `server/partC.js`, `data/drills.json`, `POST /api/drill`, drill content in `content.js`, picker, PRACTICE banner, debrief screen, caller voice pitch 0.8. `live-check` has classifier cases.
+
+## 2026-12-04 (stage 4)
+- Default model `gemini-3.5-flash-lite`; one retry on 503/429 in `llm.js`.
+- Part B: Q4 asked if method or app missing; `minutes_ago` rendered as absolute time; first-person `what_happened`.
+- Filter: descriptive "pressures/urges you to pay" no longer blocked.
+- `live-check` B2 drives answers by question id and prints the full summary.

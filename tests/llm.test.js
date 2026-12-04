@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRequest, callModel, _setClient } from '../server/llm.js';
+import { buildRequest, callModel, _setClient, _setRetryDelay } from '../server/llm.js';
 import { SCHEMA } from '../server/partA.js';
 import { FACTS_SCHEMA } from '../server/partB.js';
 
@@ -24,7 +24,7 @@ test('request shape: systemInstruction, JSON schema, role mapping, minimal think
 });
 
 test('default model; no thinkingConfig on a non-flash model; image becomes inlineData', () => {
-  assert.equal(buildRequest(base, {}).model, 'gemini-3.6-flash');
+  assert.equal(buildRequest(base, {}).model, 'gemini-3.5-flash-lite');
   const r = buildRequest(
     { ...base, messages: [{ role: 'user', content: [{ image: { mimeType: 'image/png', data: 'QUJD' } }, { text: 'what is this' }] }] },
     { MODEL: 'gemini-3.6-pro' },
@@ -86,4 +86,35 @@ test('schemas only use keywords Gemini keeps (type, properties, required, enum, 
   };
   walk(SCHEMA, 'A');
   walk(FACTS_SCHEMA, 'B');
+});
+
+const sequence = (steps) => {
+  const calls = [];
+  _setClient({ models: { generateContent: async (req) => { calls.push(req); const s = steps.shift(); if (s instanceof Error) throw s; return s; } } });
+  return calls;
+};
+const busy = (status = 503, message = 'The model is overloaded') => Object.assign(new Error(message), { status });
+const ok = { candidates: [{ finishReason: 'STOP' }], text: '{"ok":true}' };
+
+test('one retry on 503 / 429 / UNAVAILABLE, then the result is returned', async () => {
+  _setRetryDelay(1);
+  for (const err of [busy(503), busy(429), busy(500, 'UNAVAILABLE: try later'), busy(500, 'RESOURCE_EXHAUSTED')]) {
+    const calls = sequence([err, ok]);
+    assert.equal(await callModel(base), '{"ok":true}');
+    assert.equal(calls.length, 2);
+  }
+});
+
+test('two 503s: error rethrown after exactly one retry', async () => {
+  _setRetryDelay(1);
+  const calls = sequence([busy(503), busy(503), ok]);
+  await assert.rejects(callModel(base), { status: 503 });
+  assert.equal(calls.length, 2);
+});
+
+test('other errors are not retried', async () => {
+  _setRetryDelay(1);
+  const calls = sequence([busy(500, 'Internal'), ok]);
+  await assert.rejects(callModel(base));
+  assert.equal(calls.length, 1);
 });
