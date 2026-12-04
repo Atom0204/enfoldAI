@@ -34,14 +34,14 @@ export function createApp({ callModel = realCallModel } = {}) {
   });
 
   app.post('/api/report', async (req, res) => {
-    const { lang, facts = {}, answer, question_id, steps = {} } = req.body ?? {};
+    const { lang, facts = {}, answer, question_id, steps = {}, situation } = req.body ?? {};
     if (!['hi', 'en'].includes(lang) || !isText(answer) || !QUESTION_IDS.includes(question_id)
         || typeof facts !== 'object' || facts === null || typeof steps !== 'object' || steps === null) {
       return res.status(400).json({ error: 'bad_request' });
     }
     try {
       res.json(await handleReport(
-        { lang, facts, answer, question_id, steps: { called1930: steps.called1930 === true, calledBank: steps.calledBank === true } },
+        { lang, facts, answer, question_id, situation: typeof situation === 'string' ? situation : undefined, steps: { called1930: steps.called1930 === true, calledBank: steps.calledBank === true } },
         { callModel },
       ));
     } catch (e) {

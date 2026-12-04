@@ -42,3 +42,5 @@
 | Speech | Language switch swaps text; Repeat uses the new language voice | Browser check with stub (fake voices); real iPhone NOT yet re-tested |
 
 - Part B situation triage (account blocked / no loss gets help, not fraud questions): `server/partB.js`, `server/content.js` REPORT_HELP, `public/app.js` callReport; tests in `tests/partB.test.js` (stage 9).
+
+- Part B situation tracks (stage 10): `server/content.js` (TRACKS, REPORT_QUESTIONS, SHARED_URGENT_TEXT), `server/partB.js`, `public/app.js`; tests in `tests/partBTracks.test.js` (frozen+gave OTP, frozen+not given, service problem, clarify, B2, money_lost branching, shared summary, question-text safety) and `npm run live` B-frozen-shared / B-frozen-not-shared / B-frozen-unclear / B2.

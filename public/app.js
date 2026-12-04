@@ -81,6 +81,8 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
   }
   const BC = window.B_CONTENT;
   const bQuestion = (id) => BC.questions.find((q) => q.id === id)[lang];
+  // Prompt shown/spoken for the current question; the one-off bank-call line (shared details) comes first.
+  const bPrompt = () => (report.extra ? `${report.extra[lang]} ${bQuestion(report.qid)}` : bQuestion(report.qid));
 
   const t = (k) => T[lang][k];
   const show = (id, on) => { $(id).hidden = !on; };
@@ -116,7 +118,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     $('debrief-home').textContent = t('home');
     $('help-check').textContent = t('helpCheck');
     $('help-home').textContent = t('home');
-    $('prompt').textContent = mode === 'drill' && drill ? drillPrompt() : mode === 'report' && report && report.qid ? bQuestion(report.qid) : (pendingQ ? resolveText(pendingQ, lang).text : t('prompt'));
+    $('prompt').textContent = mode === 'drill' && drill ? drillPrompt() : mode === 'report' && report && report.qid ? bPrompt() : (pendingQ ? resolveText(pendingQ, lang).text : t('prompt'));
     $('urgent-text').textContent = BC.urgent[lang];
     $('urgent-call').textContent = t('call1930');
     $('urgent-next').textContent = t('doneNext');
@@ -138,7 +140,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     if (wasListening) { $('error-text').textContent = t('tapMic'); errKey = 'tapMic'; show('error-btn', false); show('error', true); }
     if (mode === 'report' && report) {
       if (!$('urgent').hidden) speak(BC.urgent[lang]);
-      else if (!$('check').hidden && report.qid) speak(bQuestion(report.qid));
+      else if (!$('check').hidden && report.qid) speak(bPrompt());
     } else if (mode === 'drill' && drill && !$('check').hidden && drill.stepId && drill.lines) {
       speak([{ text: drill.lines[lang], pitch: CALLER_PITCH }]);
     }
@@ -344,7 +346,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
   // Urgent steps come from the page itself (no network) and are spoken the moment the button is tapped.
   function openReport() {
     mode = 'report';
-    report = { facts: {}, qid: null, steps: { called1930: false, calledBank: false }, lastAnswer: null, summary: '' };
+    report = { facts: {}, qid: null, situation: undefined, extra: null, steps: { called1930: false, calledBank: false }, lastAnswer: null, summary: '' };
     stopSpeech(); resetCheck();
     ['home', 'check', 'summary'].forEach((i) => show(i, false));
     show('urgent', true);
@@ -358,14 +360,15 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     resetCheck(); // clears input boxes only
     askQuestion(BC.questions[0].id);
   }
-  function askQuestion(id) {
+  function askQuestion(id, extra = null) {
     report.qid = id;
-    $('prompt').textContent = bQuestion(id);
+    report.extra = extra; // fixed bilingual line from the server, spoken before this question only
+    $('prompt').textContent = bPrompt();
     $('typed').value = '';
     clearTransient(); show('type-box', false);
     showInputControls(true);
     if (!SR) openTyping();
-    speak(bQuestion(id));
+    speak(bPrompt());
   }
   function submitReport(text) {
     report.lastAnswer = text;
@@ -379,7 +382,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     try {
       const res = await apiFetch('/api/report', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lang, facts: report.facts, answer: report.lastAnswer, question_id: report.qid, steps: report.steps }),
+        body: JSON.stringify({ lang, facts: report.facts, answer: report.lastAnswer, question_id: report.qid, situation: report.situation, steps: report.steps }),
       });
       if (!res.ok) throw new Error('server');
       r = await res.json();
@@ -388,18 +391,19 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     }
     show('working', false);
     report.facts = r.facts;
+    report.situation = r.situation;
     if (r.help) { // not a fraud report (account problem, or suspicious but no loss): calm help, no fraud questions
       show('type-box', false); showInputControls(false);
       resultData = { spoken: r.help }; resultKey = 'v_help';
       const h = resolveText(r.help, lang);
       $('verdict').textContent = t('v_help'); $('verdict').className = 'verdict calm';
       $('spoken').textContent = h.text;
-      show('help-check', r.situation === 'no_loss_suspicious'); show('help-home', true);
+      show('help-check', (r.situation === 'asked_not_shared' || r.situation === 'no_loss_suspicious')); show('help-home', true);
       show('result', true);
       speak(h.text, h.lang);
       return;
     }
-    if (r.next_question_id) return askQuestion(r.next_question_id);
+    if (r.next_question_id) return askQuestion(r.next_question_id, r.urgent_extra ?? null);
     report.summary = r.summary; report.summaryLang = reqLang;
     $('summary-text').textContent = r.summary;
     show('check', false); show('summary', true);

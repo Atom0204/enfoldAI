@@ -47,3 +47,10 @@
 
 ## 2026-12-04 (UI refresh)
 - Visual refresh only: navy app bar with segmented language toggle, card-style home buttons, calmer result/urgent/summary cards, practice banner, focus rings, Noto Sans fonts. No JS or behaviour changes.
+
+## 2026-12-04 (Part B question tracks)
+- Part B asks questions that fit the situation. Situations: lost_money, shared_details (new), asked_not_shared (renamed from no_loss_suspicious; alias kept), service_problem, unclear. "Frozen account + asked for OTP" is never a service problem.
+- Tracks are data (`TRACKS` in `server/content.js`, with `when` conditions); unclear first answers get one `clarify` question and are reclassified; still unclear = lost_money track with the neutral time question "About what time did this happen?".
+- shared_details: fixed bank-call urgent line (`urgent_extra`), questions shared_what, time_shared, money_lost, then amount/method only if money_lost is yes, contact, scammer. New facts shared_what, money_lost, contact_channel. Track-specific bilingual summary ("What I shared: OTP (the number itself is not recorded)").
+- `/api/report` accepts and returns `situation` (the client carries it). `public/b-content.js` now also mirrors the shared urgent line. Live check: B-frozen-shared, B-frozen-not-shared, B-frozen-unclear, B2.
+- Tests: new `tests/partBTracks.test.js`; updated old tests in `partB.test.js` and `api.test.js` (see commit message).

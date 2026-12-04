@@ -71,8 +71,10 @@ test('POST /api/report validates input and returns facts + next question', async
     const res = await post('/api/report', { lang: 'en', facts: {}, answer: 'I was cheated', question_id: 'what', steps: { called1930: true } });
     assert.equal(res.status, 200);
     const j = await res.json();
-    assert.equal(j.next_question_id, 'time');
+    assert.equal(j.next_question_id, 'clarify'); // no situation from the model: ask the clarify question
     assert.equal(j.facts.what_happened, 'A fake courier took money.');
+    const r2 = await post('/api/report', { lang: 'en', facts: j.facts, answer: 'yesterday', question_id: 'time', situation: 'lost_money' });
+    assert.equal((await r2.json()).next_question_id, 'amount'); // the client carries the situation back
   });
 });
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { handleReport, buildSummary, emptyFacts, nextQuestionId, cleanFacts, FACTS_SCHEMA } from '../server/partB.js';
-import { URGENT_TEXT, REPORT_QUESTIONS } from '../server/content.js';
+import { URGENT_TEXT, SHARED_URGENT_TEXT, REPORT_QUESTIONS, TRACKS } from '../server/content.js';
 
 const NOW = new Date('2026-12-04T06:00:00Z');
 const facts = (over = {}) => ({ ...emptyFacts(), ...over });
@@ -13,6 +13,7 @@ const stub = (obj) => {
   fn.calls = calls;
   return fn;
 };
+const withSituation = (situation, over = {}) => ({ ...facts(over), situation });
 const run = (args, model) => handleReport({ lang: 'en', steps: {}, ...args }, { callModel: model, now: NOW });
 
 test('urgent text has 1930 and "card or passbook" in both languages', () => {
@@ -26,14 +27,18 @@ test('page copy (public/b-content.js) matches server content', () => {
   const ctx = { window: {} };
   vm.runInNewContext(fs.readFileSync(new URL('../public/b-content.js', import.meta.url), 'utf8'), ctx);
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.window.B_CONTENT.urgent)), URGENT_TEXT);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.window.B_CONTENT.urgentShared)), SHARED_URGENT_TEXT);
   assert.deepEqual(
     JSON.parse(JSON.stringify(ctx.window.B_CONTENT.questions)),
     REPORT_QUESTIONS.map(({ id, en, hi }) => ({ id, en, hi })),
   );
 });
 
-test('question script order is fixed', () => {
-  assert.deepEqual(REPORT_QUESTIONS.map((q) => q.id), ['what', 'time', 'amount', 'method', 'scammer', 'ref']);
+test('question tracks are data and their order is fixed', () => {
+  assert.deepEqual(TRACKS.lost_money.map((e) => e.id), ['time', 'amount', 'method', 'scammer', 'ref']);
+  assert.deepEqual(TRACKS.shared_details.map((e) => e.id), ['shared_what', 'time_shared', 'money_lost', 'amount', 'method', 'contact', 'scammer']);
+  const ids = REPORT_QUESTIONS.map((q) => q.id);
+  for (const t of Object.values(TRACKS)) for (const e of t) assert.ok(ids.includes(e.id), e.id);
 });
 
 test('next question: first later question whose fact is null; answered ones are skipped', () => {
@@ -48,7 +53,7 @@ test('next question: first later question whose fact is null; answered ones are 
 });
 
 test('B4: a rich first answer skips amount and method questions', async () => {
-  const model = stub(facts({ what_happened: 'Paid a courier man.', time_of_payment: 'about 10 minutes ago', amount: '2000', payment_method: 'UPI', app: 'PhonePe' }));
+  const model = stub(withSituation('lost_money', { what_happened: 'Paid a courier man.', time_of_payment: 'about 10 minutes ago', amount: '2000', payment_method: 'UPI', app: 'PhonePe' }));
   const r = await run({ facts: {}, answer: 'I paid 2000 on PhonePe ten minutes ago', question_id: 'what' }, model);
   assert.equal(r.next_question_id, 'scammer');
   assert.equal(r.summary, null);
@@ -116,7 +121,7 @@ test('B2 fake courier: amount, UPI, about 10 minutes ago render correctly; steps
 test('unparseable model output: story from the first answer is kept, flow continues', async () => {
   const r = await run({ facts: {}, answer: 'a man took my money', question_id: 'what' }, stub('not json'));
   assert.equal(r.facts.what_happened, 'a man took my money');
-  assert.equal(r.next_question_id, 'time');
+  assert.equal(r.next_question_id, 'clarify'); // cannot tell, so ask the one clarify question
 });
 
 test('model errors propagate', async () => {
@@ -167,7 +172,6 @@ test('extraction prompt asks for first person and relative minutes', async () =>
 
 // ---- stage 9: not every "I was cheated" answer is a fraud report ----
 import { REPORT_HELP } from '../server/content.js';
-const withSituation = (situation, over = {}) => ({ ...facts(over), situation });
 
 test('account blocked as the first answer: help returned, no Q2, no fraud summary', async () => {
   const r = await run({ facts: {}, answer: 'मेरा खाता ब्लॉक हो गया है, मैं क्या करूँ?', question_id: 'what' }, stub(withSituation('service_problem', { what_happened: 'Account blocked.' })));
@@ -181,10 +185,10 @@ test('account blocked as the first answer: help returned, no Q2, no fraud summar
   assert.match(r.help.hi, /कार्ड या पासबुक/);
 });
 
-test('suspicious but no loss: help mentions Check message and cybercrime.gov.in', async () => {
-  const r = await run({ facts: {}, answer: "someone called saying KYC expired, I didn't share anything", question_id: 'what' }, stub(withSituation('no_loss_suspicious')));
+test('suspicious but nothing paid or shared: help mentions Check message and cybercrime.gov.in', async () => {
+  const r = await run({ facts: {}, answer: "someone called saying KYC expired, I didn't share anything", question_id: 'what' }, stub(withSituation('asked_not_shared')));
   assert.equal(r.done, true);
-  assert.equal(r.situation, 'no_loss_suspicious');
+  assert.equal(r.situation, 'asked_not_shared');
   assert.equal(r.summary, null);
   assert.match(r.help.en, /Check message/);
   assert.match(r.help.en, /cybercrime\.gov\.in/);
@@ -199,18 +203,25 @@ test('B2 courier (lost_money) continues with the questions as before', async () 
   assert.equal(r.next_question_id, 'time');
 });
 
-test('unclear, missing or invalid situation continues as before', async () => {
+test('unclear, missing or invalid situation asks the clarify question', async () => {
   for (const model of [stub(withSituation('unclear', { what_happened: 'x' })), stub(facts({ what_happened: 'x' })), stub(withSituation('banana', { what_happened: 'x' })), stub('not json')]) {
     const r = await run({ facts: {}, answer: 'something happened', question_id: 'what' }, model);
     assert.equal(r.help, undefined);
-    assert.equal(r.next_question_id, 'time');
+    assert.equal(r.situation, 'unclear');
+    assert.equal(r.next_question_id, 'clarify');
   }
 });
 
-test('only the first answer decides the situation', async () => {
-  const r = await run({ facts: { what_happened: 'paid' }, answer: 'my account is blocked', question_id: 'time' }, stub(withSituation('service_problem', { time_of_payment: 'now' })));
+test('the old name no_loss_suspicious still works as an alias for asked_not_shared', async () => {
+  const r = await run({ facts: {}, answer: 'x', question_id: 'what' }, stub({ ...facts(), situation: 'no_loss_suspicious' }));
+  assert.equal(r.situation, 'asked_not_shared');
+  assert.deepEqual(r.help, REPORT_HELP.no_loss_suspicious);
+});
+
+test('only the first answer (or the clarify answer) decides the situation; the track is carried', async () => {
+  const r = await run({ facts: { what_happened: 'paid' }, situation: 'lost_money', answer: 'my account is blocked', question_id: 'time' }, stub(withSituation('service_problem', { time_of_payment: 'now' })));
   assert.equal(r.help, undefined);
-  assert.equal(r.situation, 'unclear');
+  assert.equal(r.situation, 'lost_money');
   assert.equal(r.next_question_id, 'amount');
 });
 
@@ -218,7 +229,8 @@ test('extraction prompt explains situation with examples', async () => {
   const model = stub(withSituation('unclear'));
   await run({ facts: {}, answer: 'x', question_id: 'what' }, model);
   assert.match(model.calls[0].system, /service_problem/);
-  assert.match(model.calls[0].system, /no_loss_suspicious/);
+  assert.match(model.calls[0].system, /asked_not_shared/);
+  assert.match(model.calls[0].system, /shared_details/);
   assert.match(model.calls[0].system, /मेरा खाता ब्लॉक हो गया है/);
 });
 

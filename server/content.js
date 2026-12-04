@@ -64,17 +64,45 @@ export const URGENT_TEXT = {
   hi: 'घबराइए मत, हम साथ में करेंगे। सबसे पहले अभी 1930 पर फ़ोन कीजिए। यह साइबर धोखाधड़ी हेल्पलाइन है। फिर अपने बैंक को उस नंबर पर फ़ोन कीजिए जो आपके कार्ड या पासबुक पर लिखा है। उनसे पेमेंट रोकने को कहिए।',
 };
 
-// Fixed script, asked in this order, one at a time. `fact` is the fact that answers it.
+// Shown/spoken once, right after the answer shows secret details were shared (fixed text only).
+export const SHARED_URGENT_TEXT = {
+  en: 'Call your bank now on the number printed on your card or passbook and ask them to block your card and account. Then call 1930.',
+  hi: 'अभी अपने बैंक को कार्ड या पासबुक पर छपे नंबर पर फ़ोन कीजिए और कार्ड व खाता ब्लॉक करवाइए। फिर 1930 पर फ़ोन कीजिए।',
+};
+
+// Every Part B question. `facts` = fact keys the answer fills; `any` = skip when ANY of them is known (default: all).
+// No question asks for a code, PIN or number value (tests/partB.test.js checks this).
 export const REPORT_QUESTIONS = [
-  { id: 'what', fact: 'what_happened', en: 'What happened? Tell me in your own words.', hi: 'क्या हुआ? अपने शब्दों में बताइए।' },
-  { id: 'time', fact: 'time_of_payment', en: 'About what time did you pay?', hi: 'आपने लगभग कितने बजे पेमेंट किया?' },
-  { id: 'amount', fact: 'amount', en: 'How much money went?', hi: 'कितने पैसे गए?' },
-  { id: 'method', fact: 'payment_method', en: 'How did you pay (UPI, card or bank transfer), and which app?', hi: 'आपने कैसे पेमेंट किया (UPI, कार्ड या बैंक ट्रांसफर), और किस ऐप से?' },
-  { id: 'scammer', fact: 'scammer_details', en: 'What name, phone number or UPI ID did the other person use?', hi: 'सामने वाले ने कौन सा नाम, फ़ोन नंबर या UPI ID इस्तेमाल किया?' },
-  { id: 'ref', fact: 'transaction_ref', en: "Do you have the transaction reference number? It's okay if not.", hi: 'क्या आपके पास लेन-देन की संदर्भ संख्या है? नहीं है तो कोई बात नहीं।' },
+  { id: 'what', facts: ['what_happened'], en: 'What happened? Tell me in your own words.', hi: 'क्या हुआ? अपने शब्दों में बताइए।' },
+  { id: 'clarify', facts: [], en: 'Have you lost any money, or told anyone an OTP, PIN or card details? Please do not say the numbers.', hi: 'क्या आपके पैसे गए, या किसी को OTP, PIN या कार्ड की जानकारी बताई? कृपया नंबर न बोलिए।' },
+  { id: 'time', facts: ['time_of_payment', 'minutes_ago'], any: true, en: 'About what time did this happen?', hi: 'यह लगभग कितने बजे हुआ?' },
+  { id: 'amount', facts: ['amount'], en: 'How much money went?', hi: 'कितने पैसे गए?' },
+  { id: 'method', facts: ['payment_method', 'app'], en: 'How did you pay (UPI, card or bank transfer), and which app?', hi: 'आपने कैसे पेमेंट किया (UPI, कार्ड या बैंक ट्रांसफर), और किस ऐप से?' },
+  { id: 'scammer', facts: ['scammer_details'], en: 'What name, phone number or UPI ID did the other person use?', hi: 'सामने वाले ने कौन सा नाम, फ़ोन नंबर या UPI ID इस्तेमाल किया?' },
+  { id: 'ref', facts: ['transaction_ref'], en: "Do you have the transaction reference number? It's okay if not.", hi: 'क्या आपके पास लेन-देन की संदर्भ संख्या है? नहीं है तो कोई बात नहीं।' },
+  { id: 'shared_what', facts: ['shared_what'], en: 'Was it an OTP, a PIN, card details or a password that you gave? Do not say the number itself.', hi: 'आपने क्या बताया: OTP, PIN, कार्ड की जानकारी या पासवर्ड? नंबर ख़ुद मत बोलिए।' },
+  { id: 'time_shared', facts: ['time_of_payment', 'minutes_ago'], any: true, en: 'About what time did you share it?', hi: 'आपने यह लगभग कितने बजे बताया?' },
+  { id: 'money_lost', facts: ['money_lost'], en: 'Has any money gone from your account? Check your bank SMS. You can say yes, no or not sure.', hi: 'क्या आपके खाते से कोई पैसा गया है? अपने बैंक का SMS देखिए। आप हाँ, नहीं या पक्का नहीं कह सकते हैं।' },
+  { id: 'contact', facts: ['contact_channel'], en: 'How did they contact you: a call, SMS, WhatsApp, a link or an app?', hi: 'उन्होंने आपसे कैसे संपर्क किया: फ़ोन कॉल, SMS, WhatsApp, लिंक या ऐप से?' },
 ];
 
-export const FACT_KEYS = ['what_happened', 'time_of_payment', 'amount', 'payment_method', 'app', 'fraud_type', 'scammer_details', 'transaction_ref'];
+// Question tracks as data: ordered question ids, optional `when` condition on the known facts.
+// The first question ('what') is common; 'clarify' only follows an unclear first answer.
+export const TRACKS = {
+  lost_money: [
+    { id: 'time' }, { id: 'amount' }, { id: 'method' }, { id: 'scammer' }, { id: 'ref' },
+  ],
+  shared_details: [
+    { id: 'shared_what' }, { id: 'time_shared' }, { id: 'money_lost' },
+    { id: 'amount', when: (f) => f.money_lost === 'yes' },
+    { id: 'method', when: (f) => f.money_lost === 'yes' },
+    { id: 'contact' }, { id: 'scammer' },
+  ],
+};
+
+export const FACT_KEYS = ['what_happened', 'time_of_payment', 'amount', 'payment_method', 'app', 'fraud_type', 'scammer_details', 'transaction_ref', 'contact_channel'];
+export const SHARED_WHAT = ['OTP', 'PIN', 'CVV', 'PASSWORD', 'CARD_DETAILS', 'ACCOUNT_DETAILS', 'REMOTE_APP', 'SCREEN_SHARE'];
+export const MONEY_LOST = ['yes', 'no', 'unsure'];
 
 export const SUMMARY_TEXT = {
   en: {
@@ -96,6 +124,15 @@ export const SUMMARY_TEXT = {
     na: 'not available',
     next: 'Next: File a complaint at cybercrime.gov.in or call 1930. Keep this summary.',
     whatBlocked: 'Details were not recorded.',
+    sharedWhat: 'What I shared',
+    sharedNote: 'the number itself is not recorded',
+    shared: { OTP: 'OTP', PIN: 'PIN', CVV: 'CVV', PASSWORD: 'password', CARD_DETAILS: 'card details', ACCOUNT_DETAILS: 'account details', REMOTE_APP: 'I installed a remote-access app', SCREEN_SHARE: 'I shared my screen' },
+    timeShared: 'Date and time I shared it',
+    moneyLost: 'Money lost',
+    moneyYes: 'yes',
+    moneyNo: 'no',
+    moneyUnsure: 'not sure yet',
+    contact: 'How they contacted me',
   },
   hi: {
     title: 'साइबर धोखाधड़ी शिकायत – सारांश',
@@ -116,6 +153,15 @@ export const SUMMARY_TEXT = {
     na: 'उपलब्ध नहीं',
     next: 'आगे: cybercrime.gov.in पर शिकायत दर्ज कीजिए या 1930 पर फ़ोन कीजिए। इस सारांश को संभालकर रखिए।',
     whatBlocked: 'विवरण दर्ज नहीं हुआ।',
+    sharedWhat: 'मैंने क्या बताया',
+    sharedNote: 'नंबर ख़ुद दर्ज नहीं किया गया',
+    shared: { OTP: 'OTP', PIN: 'PIN', CVV: 'CVV', PASSWORD: 'पासवर्ड', CARD_DETAILS: 'कार्ड की जानकारी', ACCOUNT_DETAILS: 'खाते की जानकारी', REMOTE_APP: 'मैंने रिमोट-एक्सेस ऐप इंस्टॉल किया', SCREEN_SHARE: 'मैंने अपनी स्क्रीन शेयर की' },
+    timeShared: 'मैंने यह कब बताया (तारीख़ और समय)',
+    moneyLost: 'पैसे गए',
+    moneyYes: 'हाँ',
+    moneyNo: 'नहीं',
+    moneyUnsure: 'अभी पक्का नहीं',
+    contact: 'उन्होंने कैसे संपर्क किया',
   },
 };
 
@@ -183,14 +229,17 @@ export const DEBRIEF = {
 };
 
 // Part B: when the first answer is not a fraud report, fixed help is returned instead of fraud questions.
-export const SITUATIONS = ['lost_money', 'no_loss_suspicious', 'service_problem', 'unclear'];
+export const SITUATIONS = ['lost_money', 'shared_details', 'asked_not_shared', 'service_problem', 'unclear'];
+// Old name kept so older clients/stubs keep working.
+export const SITUATION_ALIAS = { no_loss_suspicious: 'asked_not_shared' };
 export const REPORT_HELP = {
   service_problem: {
     en: "Don't worry. This is not a scam report. Visit your bank branch with your ID, or call the number printed on your card or passbook. Never share your OTP or PIN with anyone.",
     hi: 'घबराइए मत। यह धोखाधड़ी की शिकायत का मामला नहीं है। अपना पहचान पत्र लेकर बैंक शाखा जाइए, या अपने कार्ड या पासबुक पर छपे नंबर पर फ़ोन कीजिए। अपना OTP या PIN किसी को कभी न बताइए।',
   },
-  no_loss_suspicious: {
+  asked_not_shared: {
     en: "Good, you did not lose money. Do not reply or click anything. You can check the message with 'Check message', or report it at cybercrime.gov.in.",
     hi: "अच्छा हुआ कि आपका पैसा नहीं गया। जवाब न दीजिए और कुछ न खोलिए। आप 'संदेश जाँचें' में इसे जाँच सकते हैं, या cybercrime.gov.in पर शिकायत कर सकते हैं।",
   },
 };
+REPORT_HELP.no_loss_suspicious = REPORT_HELP.asked_not_shared; // alias

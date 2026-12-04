@@ -50,3 +50,5 @@
 - App name (placeholder "Scam Saathi").
 
 - Stage 9: Part B first answer is classified (`situation`). Non-fraud cases get fixed bilingual help from code, never model text. Only Q1 decides; invalid or unparseable output = unclear (keeps the safe default of asking the questions).
+
+- 2026-12-04 (user test: "account frozen, they asked for an OTP" was asked "what time did you pay?"): Part B uses situation-based question tracks. The situation is decided by the first answer and re-decided once by a clarify question; the server stays stateless, the client carries `situation`. Shared-details cases get a fixed "call your bank, then 1930" line before the next question. No question asks for a code, PIN or number value (tested). English question wording avoids the verb+secret patterns the safety filter blocks (for example "told anyone an OTP" rather than "share an OTP").
