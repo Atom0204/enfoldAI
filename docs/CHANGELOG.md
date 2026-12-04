@@ -24,3 +24,6 @@
 - Part B: Q4 asked if method or app missing; `minutes_ago` rendered as absolute time; first-person `what_happened`.
 - Filter: descriptive "pressures/urges you to pay" no longer blocked.
 - `live-check` B2 drives answers by question id and prints the full summary.
+
+## 2026-12-04 (stage 5)
+- README rewritten to match the current app (Parts A-C, safety, setup, model results, demo script).
