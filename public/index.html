@@ -4,10 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Scam Saathi</title>
+  <meta name="theme-color" content="#0F2A4A">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
+  <header class="appbar">
     <h1 id="title">Scam Saathi</h1>
     <div class="lang" role="group" aria-label="Language">
       <button id="lang-hi" data-lang="hi">हिन्दी</button>
@@ -15,16 +19,16 @@
     </div>
   </header>
 
-  <main>
+  <main class="column">
     <p id="banner" class="banner" hidden></p>
 
     <section id="home">
-      <button class="big" id="go-check"><span class="ico">🔍</span> <span data-t="check"></span></button>
-      <button class="big" id="go-report"><span class="ico">🆘</span> <span data-t="report"></span></button>
-      <button class="big" id="go-drill"><span class="ico">🎭</span> <span data-t="drill"></span></button>
+      <button class="big card" id="go-check"><span class="ico">🔍</span> <span data-t="check"></span></button>
+      <button class="big card" id="go-report"><span class="ico">🆘</span> <span data-t="report"></span></button>
+      <button class="big card" id="go-drill"><span class="ico">🎭</span> <span data-t="drill"></span></button>
       <div id="drill-pick" hidden>
-        <button class="big" id="kyc-btn"></button>
-        <button class="big" id="arrest-btn"></button>
+        <button class="big card plain" id="kyc-btn"></button>
+        <button class="big card plain" id="arrest-btn"></button>
       </div>
       <p id="soon" class="notice" hidden></p>
       <a class="big alt" id="call1930" href="tel:1930" hidden></a>

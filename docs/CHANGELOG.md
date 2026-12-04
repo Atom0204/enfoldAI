@@ -44,3 +44,6 @@
 ## 2026-12-04 (stage 9)
 - Part B: extraction now returns `situation` (lost_money / no_loss_suspicious / service_problem / unclear), decided only by the answer to Q1. service_problem and no_loss_suspicious return `{done:true, help:{en,hi}}` with fixed text from `server/content.js` (`REPORT_HELP`); no more questions, no summary. lost_money / unclear / invalid continue as before.
 - Client: calm blue help screen (spoken, language-switch safe), buttons "Check a message" (no-loss only) and "Home". Tests: 7 new (111 total). `live-check` B-help case added (service_problem PASS).
+
+## 2026-12-04 (UI refresh)
+- Visual refresh only: navy app bar with segmented language toggle, card-style home buttons, calmer result/urgent/summary cards, practice banner, focus rings, Noto Sans fonts. No JS or behaviour changes.
