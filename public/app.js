@@ -1,5 +1,5 @@
 'use strict';
-import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers, once, LISTEN, resolveText, APP_VERSION } from './speech-utils.js';
+import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers, once, LISTEN, resolveText, APP_VERSION, watchdogDecision, delayBeforeStart } from './speech-utils.js';
 
 (() => {
   const T = {
@@ -23,6 +23,8 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
       eUnsupported: 'इस फ़ोन में बोलकर बताना काम नहीं करता। कृपया लिखकर बताइए।',
       eNetwork: 'इंटरनेट की दिक्कत है। कृपया जाँचकर दोबारा कोशिश कीजिए।',
       eServer: 'कुछ गड़बड़ हो गई। कृपया दोबारा कोशिश कीजिए।', bAgain: '↻ दोबारा कोशिश कीजिए',
+      micRestart: 'माइक फिर से चालू कर रहे हैं…',
+      eMicStart: 'माइक चालू नहीं हुआ। माइक दोबारा दबाइए, या लिखकर बताइए।',
       noVoice: 'इस फ़ोन में हिंदी आवाज़ नहीं मिली, इसलिए जवाब सिर्फ़ लिखा दिख रहा है। हिंदी आवाज़ जोड़ने के लिए: Settings → Accessibility → Text-to-speech → Install voice data → Hindi। iPhone: Settings → Accessibility → Spoken Content → Voices → Hindi → Enhanced आवाज़ डाउनलोड कीजिए।',
     },
     en: {
@@ -45,6 +47,8 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
       eUnsupported: 'Speaking does not work on this phone. Please type instead.',
       eNetwork: 'There is an internet problem. Please check and try again.',
       eServer: 'Something went wrong. Please try again.', bAgain: '↻ Try again',
+      micRestart: 'Starting the mic again…',
+      eMicStart: "The mic didn't start. Tap the mic again, or type instead.",
       noVoice: 'No English voice found on this phone, so the answer is shown as text only. To add a voice: Settings → Accessibility → Text-to-speech → Install voice data. iPhone: Settings → Accessibility → Spoken Content → Voices → English → download the Enhanced voice.',
     },
   };
@@ -147,7 +151,14 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
   }
 
   // ---------- speech output ----------
-  function stopSpeech() { speakToken++; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+  let speakAwait = false;          // a speak() is between stopSpeech() and queueing its utterances
+  let lastSpeechEndAt = -Infinity; // when our voice last ended or was cancelled (iOS needs a gap before the mic)
+  const isSpeaking = () => speakAwait || ('speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending));
+  function stopSpeech() {
+    if (isSpeaking()) lastSpeechEndAt = Date.now();
+    speakToken++; speakAwait = false;
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+  }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   function loadVoices() {
@@ -167,9 +178,12 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     if (!('speechSynthesis' in window)) { show('novoice', false); return; }
     stopSpeech();
     const token = speakToken;
+    speakAwait = true;
     // wait ~150 ms after cancel(): speaking straight after cancel() glitches on iOS WebKit
     const [voices] = await Promise.all([loadVoices(), sleep(150)]);
     if (token !== speakToken) return; // a newer speak() or stop took over
+    speakAwait = false;
+    if (recognizing) return; // never talk over the mic
     const key = textLang; // the voice follows the language of the text, not the UI
     if (!voiceByLang[key]) voiceByLang[key] = pickBestVoice(voices, textLang, TAG[textLang]);
     const voice = voiceByLang[key];
@@ -180,6 +194,7 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
     segments.forEach(({ text, pitch }) => chunkText(text).forEach((chunk) => {
       const u = new SpeechSynthesisUtterance(chunk);
       u.voice = voice; u.lang = voice.lang; u.rate = rate; u.pitch = pitch;
+      u.onend = u.onerror = () => { lastSpeechEndAt = Date.now(); };
       speechSynthesis.speak(u);
     }));
   }
@@ -234,34 +249,74 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
   // ---------- speech input ----------
   // iOS WebKit's own end-of-speech detection is unreliable, so we run our own: live transcript,
   // a Done button, 1.8 s silence after the first result, 8 s with nothing heard, 30 s hard cap.
+  // iOS also often never fires onend and can leave the mic silently dead on the next tap, so: one reused
+  // recogniser per language (torn down whenever a session did not end cleanly), a short gap after our own
+  // voice, and a watchdog that retries once if no audio event arrives.
+  let recog = null;      // { rec, lang, busy }: the current/last recogniser
+  let sessionId = 0;     // bumped on every start and finalise; events from older sessions are ignored
+  const DEBUG = /[?&]debug=1\b/.test(location.search);
+  let dbgBox = null;
+  const t0 = Date.now();
+  function dbg(msg) {
+    if (!DEBUG) return;
+    if (!dbgBox) {
+      dbgBox = document.createElement('pre');
+      dbgBox.id = 'debug-log';
+      dbgBox.style.cssText = 'position:fixed;left:0;right:0;bottom:0;margin:0;max-height:28vh;overflow:auto;background:rgba(0,0,0,.85);color:#9f9;font:11px/1.3 monospace;padding:4px 6px;z-index:9999;white-space:pre-wrap';
+      document.body.appendChild(dbgBox);
+    }
+    dbgBox.textContent += ((Date.now() - t0) / 1000).toFixed(2) + 's ' + msg + '\n';
+    dbgBox.scrollTop = dbgBox.scrollHeight;
+  }
+  const HANDLERS = ['onresult', 'onend', 'onerror', 'onstart', 'onaudiostart', 'onsoundstart', 'onspeechstart', 'onspeechend', 'onaudioend', 'onsoundend'];
+  function teardownRecognizer() {
+    if (!recog) return;
+    const r = recog.rec; recog = null;
+    HANDLERS.forEach((h) => { r[h] = null; });
+    try { r.abort(); } catch (e) { /* ignore */ }
+  }
+  function getRecognizer(fresh) {
+    if (fresh || (recog && recog.lang !== lang)) teardownRecognizer();
+    if (!recog) {
+      const rec = new SR();
+      rec.lang = TAG[lang]; rec.continuous = false; rec.interimResults = true; rec.maxAlternatives = 1;
+      recog = { rec, lang, busy: false };
+    }
+    return recog.rec;
+  }
   function listen() {
     if (!SR || recognizing) return;
     clearTransient();
+    const delay = delayBeforeStart({ speaking: isSpeaking(), msSinceSpeechEnd: Date.now() - lastSpeechEndAt });
     stopSpeech(); // cancel our own voice so the mic does not pick it up
+    if (recog && recog.busy) teardownRecognizer(); // previous session never really ended: release the mic
     $('live').textContent = ''; $('listen-secs').textContent = '0' + t('secs');
+    $('listen-label').textContent = t('listening');
     show('listening', true);
-    const rec = new SR();
-    rec.lang = TAG[lang];
-    rec.continuous = false;
-    rec.interimResults = true;
-    rec.maxAlternatives = 1;
     let transcript = '';
     let err = null;
     let gotResult = false;
     let aborted = false;
+    let alive = false;      // any audio event or result seen in the current attempt
+    let retried = false;
+    let micDead = false;    // watchdog gave up
+    let ended = false;      // the engine fired onend for the current attempt
+    let rec = null;
     let secs = 0;
-    let idleTimer; let noSpeechTimer; let capTimer; let tick; let stopTimer;
+    let idleTimer; let noSpeechTimer; let capTimer; let tick; let stopTimer; let startTimer; let watchTimer;
     recognizing = true;
 
     const finalise = once(() => { // exactly once: stop(), onend and the timers can all get here
-      recognizing = false; active = null;
-      [idleTimer, noSpeechTimer, capTimer, stopTimer].forEach(clearTimeout);
+      recognizing = false; active = null; sessionId++; // later events from this session are stale
+      [idleTimer, noSpeechTimer, capTimer, stopTimer, startTimer, watchTimer].forEach(clearTimeout);
       clearInterval(tick);
+      if (!ended) teardownRecognizer(); // no clean onend (iOS): do not reuse an instance that may still hold the mic
       show('listening', false);
       if (aborted) return;
       if (err === 'not-allowed' || err === 'service-not-allowed') {
         return showError('eBlocked', 'bType', openTyping, true); // never retry
       }
+      if (micDead) return showError('eMicStart', 'bType', openTyping);
       if (err === 'network' && !transcript) {
         if (!netRetried) { netRetried = true; return listen(); }
         return showError('eNetwork', 'bRetry', () => { netRetried = false; listen(); });
@@ -270,24 +325,85 @@ import { chunkText, pickBestVoice, speechRate, buildTranscript, normalizeNumbers
       showError('eNoSpeech', 'bRetry', listen); // no-speech, aborted, or silence
     });
     const stop = () => {
+      if (!rec) return finalise(); // still in the pre-start gap
       try { rec.stop(); } catch (e) { /* already stopped */ }
       stopTimer = setTimeout(finalise, LISTEN.stopFallbackMs); // iOS may never fire onend
     };
-    active = { stop, abort: () => { aborted = true; try { rec.abort(); } catch (e) { /* ignore */ } finalise(); } };
+    active = { stop, abort: () => { aborted = true; try { if (rec) rec.abort(); } catch (e) { /* ignore */ } finalise(); } };
 
-    rec.onresult = (e) => {
-      gotResult = true;
-      transcript = buildTranscript(e.results); // final + interim
-      $('live').textContent = transcript;
-      clearTimeout(noSpeechTimer); clearTimeout(idleTimer);
-      idleTimer = setTimeout(stop, LISTEN.idleMs);
+    const armNoSpeech = () => { clearTimeout(noSpeechTimer); noSpeechTimer = setTimeout(() => { if (!gotResult) stop(); }, LISTEN.noSpeechMs); };
+    const markAlive = (name) => {
+      dbg(name);
+      if (alive) return;
+      alive = true; clearTimeout(watchTimer);
+      $('listen-label').textContent = t('listening');
     };
-    rec.onerror = (e) => { err = e.error; };
-    rec.onend = finalise;
-    noSpeechTimer = setTimeout(() => { if (!gotResult) stop(); }, LISTEN.noSpeechMs);
-    capTimer = setTimeout(stop, LISTEN.capMs);
-    tick = setInterval(() => { secs += 1; $('listen-secs').textContent = secs + t('secs'); }, 1000);
-    try { rec.start(); } catch (e) { finalise(); showError('eUnsupported', null, null, true); }
+    const onWatchdog = () => {
+      const d = watchdogDecision({ alive, elapsedMs: LISTEN.watchdogMs, retried });
+      if (d === 'retry') {
+        retried = true;
+        dbg('watchdog: no audio events, retrying with a fresh recogniser');
+        $('listen-label').textContent = t('micRestart');
+        sessionId++; teardownRecognizer();
+        armNoSpeech();
+        beginRec(true);
+      } else if (d === 'give_up') {
+        dbg('watchdog: still no audio events, giving up');
+        micDead = true;
+        finalise();
+      }
+    };
+    function beginRec(fresh) {
+      if (aborted) return;
+      alive = false; ended = false; err = null;
+      const mine = ++sessionId;
+      const ok = () => mine === sessionId && !aborted;
+      const attach = (r) => {
+        r.onstart = () => { if (ok()) dbg('start'); };
+        r.onaudiostart = () => { if (ok()) markAlive('audiostart'); };
+        r.onsoundstart = () => { if (ok()) markAlive('soundstart'); };
+        r.onspeechstart = () => { if (ok()) markAlive('speechstart'); };
+        r.onspeechend = () => { if (ok()) dbg('speechend'); };
+        r.onaudioend = () => { if (ok()) dbg('audioend'); };
+        r.onsoundend = null;
+        r.onresult = (e) => {
+          if (!ok()) return;
+          markAlive('result');
+          gotResult = true;
+          transcript = buildTranscript(e.results); // final + interim
+          $('live').textContent = transcript;
+          clearTimeout(noSpeechTimer); clearTimeout(idleTimer);
+          idleTimer = setTimeout(stop, LISTEN.idleMs);
+        };
+        r.onerror = (e) => { if (!ok()) return; dbg('error(' + e.error + ')'); err = e.error; };
+        r.onend = () => { if (!ok()) return; dbg('end'); ended = true; if (recog) recog.busy = false; finalise(); };
+      };
+      const tryStart = (isFresh) => {
+        rec = getRecognizer(isFresh);
+        attach(rec);
+        recog.busy = true;
+        rec.start();
+        dbg('start() called' + (isFresh ? ' (fresh instance)' : ''));
+      };
+      try {
+        try { tryStart(fresh); } catch (e) {
+          if (fresh) throw e;
+          tryStart(true); // a reused instance refused to start: use a new one
+        }
+      } catch (e) { finalise(); showError('eUnsupported', null, null, true); return; }
+      clearTimeout(watchTimer);
+      watchTimer = setTimeout(onWatchdog, LISTEN.watchdogMs);
+    }
+    const first = () => {
+      if (aborted) return;
+      armNoSpeech();
+      capTimer = setTimeout(stop, LISTEN.capMs);
+      tick = setInterval(() => { secs += 1; $('listen-secs').textContent = secs + t('secs'); }, 1000);
+      beginRec(false);
+    };
+    // Speech was playing (or only just ended): give iOS time to switch the audio route back to recording.
+    // Otherwise start synchronously inside the tap (user gesture).
+    if (delay > 0) startTimer = setTimeout(first, delay); else first();
   }
   function showHeard(text) {
     clearTransient();

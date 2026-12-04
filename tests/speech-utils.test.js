@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chunkText, pickBestVoice, isIOS, speechRate, buildTranscript, once, MAX_CHUNK, LISTEN } from '../public/speech-utils.js';
+import { chunkText, pickBestVoice, isIOS, speechRate, buildTranscript, once, MAX_CHUNK, LISTEN, watchdogDecision, delayBeforeStart } from '../public/speech-utils.js';
 
 test('chunkText merges sentences into chunks of <= 220 characters at sentence ends', () => {
   const sentence = 'This is a fairly short sentence that is about sixty chars long.';
@@ -127,3 +127,20 @@ test('page not-sure text matches the server fallback', () => {
 });
 
 test('APP_VERSION is set', () => assert.ok(APP_VERSION));
+
+test('watchdogDecision: waits, retries once, then gives up; any alive event is ok', () => {
+  assert.equal(watchdogDecision({ alive: false, elapsedMs: 1000, retried: false }), 'wait');
+  assert.equal(watchdogDecision({ alive: false, elapsedMs: 2500, retried: false }), 'retry');
+  assert.equal(watchdogDecision({ alive: false, elapsedMs: 2500, retried: true }), 'give_up');
+  assert.equal(watchdogDecision({ alive: false, elapsedMs: 1000, retried: true }), 'wait');
+  assert.equal(watchdogDecision({ alive: true, elapsedMs: 9000, retried: false }), 'ok');
+  assert.equal(watchdogDecision({ alive: true, elapsedMs: 9000, retried: true }), 'ok');
+});
+
+test('delayBeforeStart: 350 ms while speaking or just after speech, else 0', () => {
+  assert.equal(delayBeforeStart({ speaking: true, msSinceSpeechEnd: Infinity }), 350);
+  assert.equal(delayBeforeStart({ speaking: false, msSinceSpeechEnd: 399 }), 350);
+  assert.equal(delayBeforeStart({ speaking: false, msSinceSpeechEnd: 400 }), 0);
+  assert.equal(delayBeforeStart({ speaking: false, msSinceSpeechEnd: Infinity }), 0);
+  assert.equal(delayBeforeStart({}), 0);
+});

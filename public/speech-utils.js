@@ -1,6 +1,11 @@
 // Pure helpers for speech in the browser. Imported by app.js and by tests/speech-utils.test.js.
 
-export const LISTEN = { idleMs: 1800, noSpeechMs: 8000, capMs: 30000, stopFallbackMs: 1500 };
+export const LISTEN = {
+  idleMs: 1800, noSpeechMs: 8000, capMs: 30000, stopFallbackMs: 1500,
+  watchdogMs: 2500,  // no audio event this long after start() = the mic is not really listening
+  speechGapMs: 400,  // speech that ended more recently than this still holds the audio route (iOS)
+  restartDelayMs: 350, // wait this long after cancelling speech before start()
+};
 export const MAX_CHUNK = 220;
 
 /**
@@ -43,6 +48,22 @@ export function isIOS(ua = '', platform = '', touchPoints = 0) {
   return /iP(hone|ad|od)/.test(ua) || (platform === 'MacIntel' && touchPoints > 1); // iPadOS reports as a Mac
 }
 export const speechRate = (ua, platform, touchPoints) => (isIOS(ua, platform, touchPoints) ? 1.0 : 0.95);
+
+/**
+ * Mic watchdog. `alive` = any of audiostart / soundstart / speechstart / result has fired for this
+ * session. Returns 'ok' (alive), 'wait' (still inside the grace period), 'retry' (no audio events after
+ * the grace period and no retry yet) or 'give_up' (already retried and still nothing).
+ */
+export function watchdogDecision({ alive = false, elapsedMs = 0, retried = false } = {}, limitMs = LISTEN.watchdogMs) {
+  if (alive) return 'ok';
+  if (elapsedMs < limitMs) return 'wait';
+  return retried ? 'give_up' : 'retry';
+}
+
+/** ms to wait before recognition.start(): 350 while speech is playing or only just ended, else 0 (start synchronously). */
+export function delayBeforeStart({ speaking = false, msSinceSpeechEnd = Infinity } = {}) {
+  return speaking || msSinceSpeechEnd < LISTEN.speechGapMs ? LISTEN.restartDelayMs : 0;
+}
 
 /** Text from every result so far, final and interim (iOS often never marks results final). */
 export function buildTranscript(results) {
