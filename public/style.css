@@ -28,3 +28,5 @@ textarea { width: 100%; font: inherit; font-size: 1.1rem; padding: 12px; border:
 .spoken { font-size: 1.3rem; }
 [hidden] { display: none !important; }
 .summary { font: inherit; font-size: 1.05rem; white-space: pre-wrap; word-break: break-word; padding: 12px; background: #f7f7f7; border: 2px solid #555; border-radius: 12px; }
+.banner { position: sticky; top: 0; z-index: 5; margin: 0 0 8px; padding: 10px; text-align: center; font-weight: 800; background: #f5a300; color: #111; border: 3px solid #111; border-radius: 10px; }
+#prompt { white-space: pre-line; }

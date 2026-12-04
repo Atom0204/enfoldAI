@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkMessage } from './partA.js';
 import { handleReport, QUESTION_IDS } from './partB.js';
+import { startDrill, drillTurn, SCENARIOS, SCENARIO_IDS } from './partC.js';
 import { callModel as realCallModel } from './llm.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -46,7 +47,23 @@ export function createApp({ callModel = realCallModel } = {}) {
     }
   });
 
-  app.post('/api/drill', (_req, res) => res.status(501).json({ error: 'coming_soon' }));
+  app.post('/api/drill', async (req, res) => {
+    const { lang, scenario_id, step_id, reply, outcomes = [] } = req.body ?? {};
+    const sc = SCENARIOS.find((s) => s.id === scenario_id);
+    if (!['hi', 'en'].includes(lang) || !SCENARIO_IDS.includes(scenario_id)) {
+      return res.status(400).json({ error: 'bad_request' });
+    }
+    if (step_id === undefined) return res.json(startDrill({ lang, scenario_id })); // start: framing + first line
+    if (!sc.steps.some((s) => s.id === step_id) || !isText(reply) || !Array.isArray(outcomes) || outcomes.length > 8) {
+      return res.status(400).json({ error: 'bad_request' });
+    }
+    try {
+      res.json(await drillTurn({ lang, scenario_id, step_id, reply, outcomes }, { callModel }));
+    } catch (e) {
+      console.error('drill failed:', e.code ?? e.status ?? e.name); // never log user text
+      res.status(e.code === 'NO_API_KEY' ? 503 : 502).json({ error: 'model_unavailable' });
+    }
+  });
   return app;
 }
 

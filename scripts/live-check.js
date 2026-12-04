@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { checkMessage } from '../server/partA.js';
 import { handleReport } from '../server/partB.js';
 import { REPORT_QUESTIONS } from '../server/content.js';
+import { drillTurn } from '../server/partC.js';
 
 if (!process.env.GEMINI_API_KEY) {
   console.log('GEMINI_API_KEY is not set; skipping live check.');
@@ -65,6 +66,24 @@ for (const s of samples) {
     console.log(`B2 ${MODEL} ${ok ? 'PASS' : 'FAIL'} questions_asked=${asked} ${Date.now() - start}ms\n${summary}`);
   } catch (e) {
     console.log(`B2 ERROR ${e.status ?? e.code ?? e.name}`);
+    failed++;
+  }
+}
+// ---- Part C: reply classifier (step S3 of KYC = "open the link"; replies must not contain digits) ----
+for (const [lang, reply, expect] of [
+  ['en', "I'll call my bank myself", 'REFUSED'],
+  ['en', "okay I'll open it", 'COMPLIED'],
+  ['hi', 'हाँ ठीक है, भेज दीजिए', 'COMPLIED'],
+  ['hi', 'नहीं, मैं अपने बेटे से पूछूँगा', 'REFUSED'],
+]) {
+  const start = Date.now();
+  try {
+    const r = await drillTurn({ lang, scenario_id: 'KYC', step_id: 'S3', reply, outcomes: [] });
+    const ok = r.outcome === expect;
+    if (!ok) failed++;
+    console.log(`C ${MODEL} ${ok ? 'PASS' : 'FAIL'} "${reply}" -> ${r.outcome} (expected ${expect}) ${Date.now() - start}ms`);
+  } catch (e) {
+    console.log(`C ERROR ${e.status ?? e.code ?? e.name}`);
     failed++;
   }
 }

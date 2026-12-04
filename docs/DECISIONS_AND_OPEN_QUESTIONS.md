@@ -17,6 +17,12 @@
 ## Decision (2026-12-04, source: user request, relayed by lead engineer)
 - Switched the model layer to Google Gemini: `@google/genai`, default `MODEL=gemini-3.6-flash` (`gemini-3.5-flash-lite` is the lower-latency option), JSON output via `responseMimeType` + `responseJsonSchema`, `thinkingLevel: MINIMAL` on flash models, 20 s timeout. No server-side refusal fallback exists: a blocked prompt, non-STOP finish or empty text returns '' and becomes the safe not_sure reply. Schemas use only type/properties/required/enum/items/additionalProperties (Gemini drops other keywords; word limits are enforced in code).
 
+## Decisions (2026-12-04, stage 3, source: lead engineer)
+- Drill caller lines may ask for a code or money because this is practice; they come only from `data/drills.json`, are spoken as written and are not filtered. Framing is spoken first and a PRACTICE / अभ्यास banner stays visible.
+- Any digit (ASCII or Devanagari) or 4+ spoken digit words in a reply stops the drill at once with a fixed line (no model call); the step counts as COMPLIED.
+- The model only classifies replies (REFUSED / COMPLIED / HESITATED); unparseable or blocked output is HESITATED. The debrief is built in code from per-tag sentences (<= 3 missed points).
+- Stateless drill API: the client sends earlier outcomes back each turn.
+
 ## Implementation choices (not in the plan; review)
 - Question text from the model is also run through the filter; a blocked question becomes the not_sure fallback.
 - `start`/`live` use `--env-file-if-exists=.env` so a missing `.env` does not crash.

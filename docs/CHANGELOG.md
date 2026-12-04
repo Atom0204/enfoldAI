@@ -14,3 +14,7 @@
 - Model layer moved from Anthropic to Google Gemini at the user's request: `@anthropic-ai/sdk` removed, `@google/genai` added. Only `server/llm.js` changed (same `callModel` contract); FAST_MODE, betas and fallbacks removed.
 - Blocked prompts / non-STOP finish / empty text return '' so callers use the safe not_sure reply. 20 s timeout. `.env.example`: `GEMINI_API_KEY`, `MODEL`.
 - `tests/llm.test.js` rewritten with an injected fake client; schema keyword test added. `live-check` prints model id and latency.
+
+## 2026-12-04 (stage 3)
+- Safety filter: Hindi question forms ("<term> क्या है", बोलिए, लिखिए, पढ़कर सुनाइए) count as requests; "code"/कोड added as banned terms (same request-verb logic).
+- Part C: `server/partC.js`, `data/drills.json`, `POST /api/drill`, drill content in `content.js`, picker, PRACTICE banner, debrief screen, caller voice pitch 0.8. `live-check` has classifier cases.

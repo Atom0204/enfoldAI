@@ -8,6 +8,8 @@
       prompt: 'संदेश पढ़कर सुनाइए, या बताइए कि फ़ोन पर क्या कहा गया।',
       typePh: 'यहाँ लिखिए', send: '✔ जाँचिए', again: '↻ दोबारा बोलिए', repeat: '🔊 फिर सुनिए',
       working: 'जाँच रहा हूँ… कृपया रुकिए।', heardLabel: 'मैंने सुना: ',
+      kyc: '🏦 नकली बैंक KYC कॉल', arrest: '👮 नकली पुलिस वीडियो कॉल', otherDrill: '🎭 दूसरा अभ्यास कीजिए',
+      practice: 'PRACTICE / अभ्यास', callerSays: 'कॉलर:',
       soon: 'यह जल्दी आ रहा है। अगर आपके साथ धोखा हुआ है, तो अभी 1930 पर फ़ोन कीजिए।',
       call1930: '📞 1930 पर फ़ोन करें', doneNext: 'हो गया, आगे →', readOut: '🔊 पढ़कर सुनाइए',
       share: '📤 परिवार को भेजिए', home: '🏠 होम', copied: 'कॉपी हो गया। अब परिवार को चिपकाकर भेज सकते हैं।',
@@ -27,6 +29,8 @@
       prompt: 'Read out the message, or tell me what was said on the call.',
       typePh: 'Type here', send: '✔ Check it', again: '↻ Try again', repeat: '🔊 Repeat',
       working: 'Checking… please wait.', heardLabel: 'I heard: ',
+      kyc: '🏦 Fake bank KYC call', arrest: '👮 Fake police video call', otherDrill: '🎭 Try the other drill',
+      practice: 'PRACTICE / अभ्यास', callerSays: 'Caller:',
       soon: 'Coming soon. If you have been cheated, call 1930 right now.',
       call1930: '📞 Call 1930', doneNext: 'Done, next →', readOut: '🔊 Read it out',
       share: '📤 Share with family', home: '🏠 Home', copied: 'Copied. You can now paste it and send it to your family.',
@@ -55,7 +59,8 @@
   let voiceCache = null;
   let errAction = null;
   let recognizing = false;
-  let mode = 'check';       // 'check' (Part A) or 'report' (Part B)
+  let mode = 'check';       // 'check' (A), 'report' (B) or 'drill' (C)
+  let drill = null;         // { id, outcomes, stepId, caller, line, lastReply }
   let report = null;        // { facts, qid, steps, lastAnswer, summary }
   const BC = window.B_CONTENT;
   const bQuestion = (id) => BC.questions.find((q) => q.id === id)[lang];
@@ -80,7 +85,14 @@
     $('call1930').textContent = t('call1930');
     $('lang-hi').setAttribute('aria-pressed', String(lang === 'hi'));
     $('lang-en').setAttribute('aria-pressed', String(lang === 'en'));
-    $('prompt').textContent = mode === 'report' && report && report.qid ? bQuestion(report.qid) : (pendingQ || t('prompt'));
+    $('banner').textContent = t('practice');
+    $('kyc-btn').textContent = t('kyc');
+    $('arrest-btn').textContent = t('arrest');
+    $('drill-other').textContent = t('otherDrill');
+    $('drill-repeat').textContent = t('repeat');
+    $('read-debrief').textContent = t('readOut');
+    $('debrief-home').textContent = t('home');
+    $('prompt').textContent = mode === 'drill' && drill ? drillPrompt() : mode === 'report' && report && report.qid ? bQuestion(report.qid) : (pendingQ || t('prompt'));
     $('urgent-text').textContent = BC.urgent[lang];
     $('urgent-call').textContent = t('call1930');
     $('urgent-next').textContent = t('doneNext');
@@ -94,7 +106,8 @@
     try { localStorage.setItem('lang', l); } catch (e) { /* ignore */ }
     voiceCache = null;
     stopSpeech();
-    if (mode === 'report' && $('home').hidden) openReport();
+    if (mode === 'drill' && $('home').hidden && drill) startDrill(drill.id);
+    else if (mode === 'report' && $('home').hidden) openReport();
     else if (!$('check').hidden) openCheck();
     else applyLang();
     show('soon', false); show('call1930', false);
@@ -118,30 +131,33 @@
     const want = TAG[lang].toLowerCase();
     return voices.find((v) => norm(v) === want) || voices.find((v) => norm(v).startsWith(lang)) || null;
   }
-  async function speak(text) {
-    lastSpoken = text;
+  // `input` is a string (helper voice) or [{ text, pitch }] segments (caller voice uses a lower pitch).
+  async function speak(input) {
+    lastSpoken = input;
+    const segments = typeof input === 'string' ? [{ text: input, pitch: 1.0 }] : input;
     if (!('speechSynthesis' in window)) { show('novoice', false); return; }
     stopSpeech();
     const voice = pickVoice(await loadVoices());
     if (!voice) { $('novoice').textContent = t('noVoice'); show('novoice', true); return; }
     show('novoice', false);
     // Chrome cuts long utterances, so speak sentence by sentence.
-    text.split(/\n+/).flatMap((l) => l.split(/(?<=[.!?।])\s+/)).forEach((s) => {
+    segments.forEach(({ text, pitch }) => text.split(/\n+/).flatMap((l) => l.split(/(?<=[.!?।])\s+/)).forEach((s) => {
       if (!s.trim()) return;
       const u = new SpeechSynthesisUtterance(s.trim());
-      u.voice = voice; u.lang = voice.lang; u.rate = 0.9;
+      u.voice = voice; u.lang = voice.lang; u.rate = 0.9; u.pitch = pitch;
       speechSynthesis.speak(u);
-    });
+    }));
   }
 
   // ---------- screens ----------
   function resetCheck() {
     original = null; followups = []; pendingQ = null; netRetried = false;
-    ['heard-box', 'type-box', 'working', 'error', 'result', 'novoice', 'listening'].forEach((i) => show(i, false));
+    ['heard-box', 'type-box', 'working', 'error', 'result', 'novoice', 'listening', 'drill-repeat'].forEach((i) => show(i, false));
     $('typed').value = '';
   }
   function openCheck() {
-    mode = 'check'; report = null;
+    mode = 'check'; report = null; drill = null;
+    show('banner', false); show('debrief', false); show('drill-pick', false);
     resetCheck(); stopSpeech();
     show('home', false); show('check', true);
     applyLang();
@@ -152,7 +168,8 @@
     stopSpeech(); resetCheck();
     show('check', false); show('urgent', false); show('summary', false);
     show('home', true); show('soon', false); show('call1930', false);
-    mode = 'check'; report = null;
+    show('debrief', false); show('banner', false); show('drill-pick', false);
+    mode = 'check'; report = null; drill = null;
   }
   function showInputControls(on) {
     show('mic', on && !!SR);
@@ -218,6 +235,7 @@
     text = text.trim();
     if (!text) return;
     if (mode === 'report') return submitReport(text);
+    if (mode === 'drill') return submitDrill(text);
     if (original === null) original = text; else followups.push({ q: pendingQ, a: text });
     pendingQ = null;
     callServer();
@@ -322,11 +340,72 @@
     }
   }
 
+  // ---------- Part C: scam drill ----------
+  // Caller lines come from the server script only; the page just speaks them in a lower-pitched voice.
+  const CALLER_PITCH = 0.8;
+  const drillPrompt = () => '📞 ' + t('callerSays') + ' ' + drill.caller + '\n' + drill.line;
+  async function startDrill(id) {
+    mode = 'drill'; stopSpeech();
+    ['home', 'urgent', 'summary', 'debrief', 'drill-pick'].forEach((i) => show(i, false));
+    show('check', true); show('banner', true);
+    resetCheck();
+    drill = { id, outcomes: [], stepId: null, caller: '', line: '', lastReply: null };
+    clearTransient(); showInputControls(false); show('working', true);
+    let r;
+    try {
+      const res = await fetch('/api/drill', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lang, scenario_id: id }),
+      });
+      if (!res.ok) throw new Error('server');
+      r = await res.json();
+    } catch (e) {
+      return showError(e.message === 'server' ? 'eServer' : 'eNetwork', 'bAgain', () => startDrill(id));
+    }
+    show('working', false);
+    setCallerLine(r.caller, r.step, [{ text: r.framing, pitch: 1.0 }]);
+  }
+  function setCallerLine(caller, step, before = []) {
+    if (caller) drill.caller = caller;
+    drill.stepId = step.id; drill.line = step.line;
+    $('prompt').textContent = drillPrompt();
+    $('typed').value = '';
+    clearTransient(); show('type-box', false);
+    showInputControls(true);
+    show('drill-repeat', true);
+    if (!SR) openTyping();
+    speak([...before, { text: step.line, pitch: CALLER_PITCH }]);
+  }
+  function submitDrill(text) { drill.lastReply = text; callDrill(); }
+  async function callDrill() {
+    clearTransient(); show('type-box', false); showInputControls(false); show('drill-repeat', false);
+    show('working', true);
+    let r;
+    try {
+      const res = await fetch('/api/drill', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lang, scenario_id: drill.id, step_id: drill.stepId, reply: drill.lastReply, outcomes: drill.outcomes }),
+      });
+      if (!res.ok) throw new Error('server');
+      r = await res.json();
+    } catch (e) {
+      return showError(e.message === 'server' ? 'eServer' : 'eNetwork', 'bAgain', callDrill);
+    }
+    show('working', false);
+    drill.outcomes = r.outcomes;
+    if (r.next_step && !r.stop) return setCallerLine(null, r.next_step);
+    showDebrief(r.stop_line, r.debrief);
+  }
+  function showDebrief(stopLine, text) {
+    show('check', false); show('debrief', true);
+    $('debrief-text').textContent = (stopLine ? stopLine + '\n\n' : '') + text;
+    speak([...(stopLine ? [{ text: stopLine, pitch: 1.0 }] : []), { text, pitch: 1.0 }]);
+  }
+
   // ---------- wiring ----------
   $('lang-hi').onclick = () => setLang('hi');
   $('lang-en').onclick = () => setLang('en');
   $('go-check').onclick = openCheck;
-  const soon = () => { $('soon').textContent = t('soon'); show('soon', true); show('call1930', true); speak(t('soon')); };
   $('go-report').onclick = openReport;
   $('urgent-call').onclick = () => { report.steps.called1930 = true; };
   $('urgent-next').onclick = startQuestions;
@@ -335,7 +414,13 @@
   $('summary-home').onclick = goHome;
   $('read-summary').onclick = () => speak(report.summary);
   $('share-summary').onclick = shareSummary;
-  $('go-drill').onclick = soon;
+  $('go-drill').onclick = () => { $('drill-pick').hidden = !$('drill-pick').hidden; };
+  $('kyc-btn').onclick = () => startDrill('KYC');
+  $('arrest-btn').onclick = () => startDrill('ARREST');
+  $('drill-other').onclick = () => startDrill(drill.id === 'KYC' ? 'ARREST' : 'KYC');
+  $('drill-repeat').onclick = () => speak([{ text: drill.line, pitch: CALLER_PITCH }]);
+  $('read-debrief').onclick = () => speak($('debrief-text').textContent);
+  $('debrief-home').onclick = goHome;
   $('back').onclick = goHome;
   $('mic').onclick = () => { netRetried = false; listen(); };
   $('again').onclick = () => { netRetried = false; listen(); };

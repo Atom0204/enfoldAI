@@ -38,8 +38,15 @@ test('model failure gives 502, missing key gives 503', async () => {
   });
 });
 
-test('Part C is not built yet (501)', () => withServer(ok, async (post) => {
-  assert.equal((await post('/api/drill', {})).status, 501);
+test('POST /api/drill starts, validates and plays a turn', () => withServer(async () => JSON.stringify({ outcome: 'REFUSED' }), async (post) => {
+  assert.equal((await post('/api/drill', { lang: 'en', scenario_id: 'NOPE' })).status, 400);
+  assert.equal((await post('/api/drill', { lang: 'en', scenario_id: 'KYC', step_id: 'S9', reply: 'no' })).status, 400);
+  const start = await (await post('/api/drill', { lang: 'en', scenario_id: 'KYC' })).json();
+  assert.equal(start.step.id, 'S1');
+  assert.match(start.framing, /This is practice/);
+  const turn = await (await post('/api/drill', { lang: 'en', scenario_id: 'KYC', step_id: 'S1', reply: 'no thanks', outcomes: [] })).json();
+  assert.equal(turn.outcome, 'REFUSED');
+  assert.equal(turn.next_step.id, 'S2');
 }));
 
 test('serves the static frontend', async () => {

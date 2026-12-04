@@ -25,4 +25,11 @@
 | B | /api/report validation | api.test.js: "POST /api/report validates input..." |
 | B | Live B2 | `npm run live` (NOT yet run) |
 | B | Phone: speaks on tap, Call 1930, share/copy | Manual on phone: NOT yet verified |
-| C | Not built | - |
+| Safety | Hindi question forms and "code" as secrets blocked; warnings allowed | safety.test.js: "Hindi question forms...", "code as a secret...", "unrelated helpful lines stay allowed" |
+| C | Caller lines only from the script; model cannot inject | partC.test.js: "every spoken caller line exists in data/drills.json..." |
+| C | Digits / spoken digits stop instantly, no model call | "C3 digits..." |
+| C | Debrief in code: names missed tag, praises refusals, <= 3 points, praise only when all refused | "C1", "C2", "C4", "debrief has at most 3 missed points" |
+| C | Classifier mapping; unparseable -> HESITATED | "C5 classifier...", "unparseable, invalid or blocked model output -> HESITATED" |
+| C | API validation and flow | api.test.js: "POST /api/drill starts, validates and plays a turn" |
+| C | Live classifier cases | `npm run live` (NOT yet run) |
+| C | Banner, caller pitch, TTS on phone | Browser smoke test with stub server (typed input); voice NOT verified |

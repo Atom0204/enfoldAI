@@ -16,10 +16,16 @@
   </header>
 
   <main>
+    <p id="banner" class="banner" hidden></p>
+
     <section id="home">
       <button class="big" id="go-check"><span class="ico">🔍</span> <span data-t="check"></span></button>
       <button class="big" id="go-report"><span class="ico">🆘</span> <span data-t="report"></span></button>
       <button class="big" id="go-drill"><span class="ico">🎭</span> <span data-t="drill"></span></button>
+      <div id="drill-pick" hidden>
+        <button class="big" id="kyc-btn"></button>
+        <button class="big" id="arrest-btn"></button>
+      </div>
       <p id="soon" class="notice" hidden></p>
       <a class="big alt" id="call1930" href="tel:1930" hidden></a>
     </section>
@@ -40,11 +46,19 @@
       <button class="big alt" id="summary-home"></button>
     </section>
 
+    <section id="debrief" hidden>
+      <p id="debrief-text" class="summary"></p>
+      <button class="big alt" id="read-debrief"></button>
+      <button class="big go" id="drill-other"></button>
+      <button class="big alt" id="debrief-home"></button>
+    </section>
+
     <section id="check" hidden>
       <button class="link" id="back" data-t="back"></button>
       <h2 id="prompt"></h2>
 
       <button class="big mic" id="mic"><span class="ico">🎤</span> <span id="mic-label"></span></button>
+      <button class="big alt" id="drill-repeat" hidden></button>
       <p id="listening" class="notice" hidden></p>
 
       <div id="heard-box" hidden>
